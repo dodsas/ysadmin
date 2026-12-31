@@ -81,9 +81,9 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
   - 그 플래그가 없는 브라우저(예: Chromium 159 기반 Brave)를 위해 화면이 직접 권한다: 입력칸을 누르면 `navigator.clipboard.read()` 로 클립보드를 보고
     새 그림이 있으면 입력칸 위에 "붙여넣기" 칩을 띄운다 (`offerClip`). 권한을 묻는 창은 클립보드 버튼을 눌렀을 때만 뜨고, 허용한 뒤부터 저절로 권한다.
     https 에서만 된다. 붙였거나 닫은 그림은 `sessionStorage.chatClipDone` 의 표식으로 다시 권하지 않는다
-  - 사용량(대화 머리 아래 한 줄): Claude 가 답할 때마다 내는 `rate_limit_event` 에서 읽어 `usage` 이벤트(번호 없음, 파일에는 `usage` 줄)로 알린다.
-    `unifiedWindows.five_hour` · `seven_day` 가 5시간·전체 주간, `usageScopes` 가 일부 모델(Fable 등)만의 주간 한도다 (`utilization` 0~1, 초기화 시각 epoch 초).
-    모델 전용 한도는 이름 없이 id 만 오므로, 그 한도를 쓴 답(`claimed`)의 모델 이름을 붙여 기억한다. 답이 와야 값이 생기고 그 사이에는 갱신되지 않는다
+  - 사용량(대화 머리 아래 한 줄): `control_request(get_usage)` 로 Claude 에게 물어 `usage` 이벤트(번호 없음, 파일에는 `usage` 줄)로 알린다.
+    답의 `rate_limits.limits` 에서 `session`(5시간) · `weekly_all`(전체 주간) · `weekly_scoped`(Fable 같은 모델 전용 주간, 이름은 `scope.model.display_name`)를 읽는다.
+    묻는 때는 화면이 대화를 열 때와 턴이 끝날 때(30초에 한 번까지). `rate_limit_event` 는 프로세스마다 처음과 값이 달라질 때만 나와서 그것만으로는 부족하다
   - 대화 세션은 Remote Control 세션이 아니라 claude.ai 목록에 안 보인다. "새 세션"의 "여는 곳"에서 둘 중 고른다
   - 화면까지 확인하려면 임시 폴더를 cwd 로 서버를 띄우고(`PORT=...`, data 가 cwd 기준) 가짜 poll + 실제 중계 프로세스로 돌린다 — 이 PC 의 도우미는 운영 서버에 붙어 있어 로컬 서버로는 안 온다
 - 세션 목록은 `~/.claude/sessions/<pid>.json` 의 `bridgeSessionId` → `https://claude.ai/code/<bridgeSessionId>`.

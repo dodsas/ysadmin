@@ -195,7 +195,7 @@ function showCfg(cfg) {
 }
 
 // ── 사용량 ──
-// 서버가 넘겨 주는 값: { five, week, scopes: [{ name, pct, resetsAt, atLimit }] } — pct 는 %, resetsAt 은 epoch 초.
+// 서버가 넘겨 주는 값: { five, week, scopes: [{ name, pct, resetsAt }] } — pct 는 %, resetsAt 은 epoch 초.
 // scopes 는 일부 모델(Fable 등)이 따로 갖는 주간 한도다. 초기화까지 남은 시간은 1분마다 다시 그린다.
 function leftText(resetsAt) {
   const min = Math.floor((resetsAt * 1000 - Date.now()) / 60_000);
@@ -218,7 +218,7 @@ function showUsage() {
   box.replaceChildren(...rows.map(([label, w]) => {
     const node = el('span', 'chat-usage-item');
     const gone = w.resetsAt && w.resetsAt * 1000 <= Date.now(); // 초기화 시각이 지난 값은 옛 숫자다
-    if (!gone && (w.atLimit || w.pct >= 100)) node.dataset.level = 'full';
+    if (!gone && w.pct >= 100) node.dataset.level = 'full';
     else if (!gone && w.pct >= 80) node.dataset.level = 'warn';
     node.append(el('b', '', `${label} ${gone ? 0 : w.pct}%`));
     if (w.resetsAt) {
