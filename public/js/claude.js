@@ -117,6 +117,7 @@ async function openInstallDialog() {
     $('#claude-install-download').href = url;
     $('#claude-install-link').textContent = url;
     $('#claude-install-expires').textContent = formatDateTime(expiresAt).slice(5, 16);
+    fillManual(url);
     $('#claude-install-dialog').showModal();
     updateInstallState();
   });
@@ -131,8 +132,23 @@ function updateInstallState() {
   el.textContent = added.length ? `✓ ${added.join(', ')} 연결됐습니다.` : '설치한 PC를 기다리는 중…';
 }
 
-async function copyLink(btn) {
-  const el = $('#claude-install-link');
+// 다운로드 URL(.../api/claude-agent/download/<code>)에서 서버 주소와 설치 코드를 뽑아
+// 백신에 .cmd 가 막힐 때 그 PC에서 바로 붙여넣을 수동 설치 명령을 채운다.
+function fillManual(url) {
+  const marker = '/api/claude-agent/download/';
+  const at = url.indexOf(marker);
+  const server = at >= 0 ? url.slice(0, at) : new URL(url, location.href).origin;
+  const code = at >= 0 ? url.slice(at + marker.length) : '';
+  const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "`
+    + `[Net.ServicePointManager]::SecurityProtocol='Tls12'; `
+    + `$f=Join-Path $env:TEMP 'ysadmin-claude-agent.ps1'; `
+    + `Invoke-WebRequest -UseBasicParsing '${server}/claude-agent.ps1' -OutFile $f; `
+    + `& $f -Install -Server '${server}' -Code '${code}'"`;
+  $('#claude-manual-cmd').textContent = cmd;
+  $('#claude-api-server').textContent = server;
+}
+
+async function copyEl(btn, el, resetLabel) {
   let ok = false;
   try {
     await navigator.clipboard.writeText(el.textContent);
@@ -143,7 +159,7 @@ async function copyLink(btn) {
     ok = document.execCommand('copy');
   }
   btn.textContent = ok ? '복사했습니다' : '직접 골라 복사하세요';
-  setTimeout(() => { btn.textContent = '링크 복사'; }, 2000);
+  setTimeout(() => { btn.textContent = resetLabel; }, 2000);
 }
 
 // ── PC 설정 ────────────────────────────────────────────────
@@ -230,7 +246,8 @@ export function setupClaudeDialogs() {
     $('[data-dialog-cancel]', dlg).addEventListener('click', () => dlg.close());
   }
   $('#add-claude-host-btn').addEventListener('click', openInstallDialog);
-  $('#claude-install-copy').addEventListener('click', (e) => copyLink(e.currentTarget));
+  $('#claude-install-copy').addEventListener('click', (e) => copyEl(e.currentTarget, $('#claude-install-link'), '링크 복사'));
+  $('#claude-manual-copy').addEventListener('click', (e) => copyEl(e.currentTarget, $('#claude-manual-cmd'), '명령 복사'));
   $('#claude-new-dialog').addEventListener('close', () => {
     newHost = null;
   });
