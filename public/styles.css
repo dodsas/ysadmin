@@ -2431,11 +2431,17 @@ a.target-label:hover {
   padding-right: 12px;
   border-top: 1px solid var(--border);
 }
-.claude-chat-form textarea {
+.claude-chat-input {
   flex: 1;
   min-width: 0;
+  min-height: 42px;
   max-height: 160px;
-  resize: none;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
   padding: 9px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -2445,7 +2451,16 @@ a.target-label:hover {
   font-size: 16px; /* iOS 는 16px 미만 입력칸에 초점이 가면 화면을 확대한다 */
   line-height: 1.4;
 }
-.claude-chat-form textarea:focus {
+.claude-chat-input:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
+.claude-chat-input[contenteditable='false'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.claude-chat-input:focus {
   outline: none;
   border-color: var(--primary);
 }

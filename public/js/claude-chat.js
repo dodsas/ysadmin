@@ -147,12 +147,12 @@ function showStatus({ status, connected }) {
   const working = connected && (status === 'busy' || status === 'waiting');
   $('[data-chat-stop]', d).hidden = !working;
   const off = status === 'ended' || !connected;
-  $('[data-chat-form] textarea', d).disabled = off;
+  $('[data-chat-input]', d).contentEditable = off ? 'false' : 'true';
   $('[data-chat-form] [type="submit"]', d).disabled = off;
   $('[data-chat-model]', d).disabled = off;
   $('[data-chat-auto]', d).disabled = off;
   $('[data-chat-pick]', d).disabled = off;
-  $('[data-chat-form] textarea', d).placeholder = status === 'ended' ? '종료된 대화입니다' : connected ? '메시지 입력' : 'PC와 연결되기를 기다리는 중…';
+  $('[data-chat-input]', d).dataset.placeholder = status === 'ended' ? '종료된 대화입니다' : connected ? '메시지 입력' : 'PC와 연결되기를 기다리는 중…';
   if (status !== 'busy') dropLive();
 }
 
@@ -438,7 +438,7 @@ export function openChat(host, chat) {
     history.pushState({ claudeChat: true }, ''); // 뒤로 가기(스와이프)가 이 화면만 닫게
   }
   connect();
-  if (!matchMedia('(pointer: coarse)').matches) $('[data-chat-form] textarea', d).focus();
+  if (!matchMedia('(pointer: coarse)').matches) $('[data-chat-input]', d).focus();
 }
 
 function closeStream() {
@@ -460,15 +460,14 @@ function fitViewport() {
 
 async function submit(e) {
   e.preventDefault();
-  const area = $('[data-chat-form] textarea', dlg());
-  const text = area.value.trim();
+  const area = $('[data-chat-input]', dlg());
+  const text = area.innerText.replace(/\u00a0/g, ' ').trim();
   if (!cur) return;
   const mine = cur;
   const images = mine.images;
   if (images.some((i) => !i.data)) return; // 아직 줄이는 중
   if (!text && !images.length) return;
-  area.value = '';
-  grow(area);
+  area.textContent = '';
   mine.images = [];
   showImages();
   try {
@@ -477,26 +476,26 @@ async function submit(e) {
     box.scrollTop = box.scrollHeight;
   } catch (err) {
     if (cur !== mine) return;
-    area.value = text;
-    grow(area);
+    area.textContent = text;
     mine.images = [...images, ...mine.images].slice(0, MAX_IMAGES);
     showImages();
     alert(err.message);
   }
 }
 
-function grow(area) {
-  area.style.height = 'auto';
-  area.style.height = `${Math.min(area.scrollHeight, 160)}px`;
-}
-
 export function setupChat(changed) {
   onChange = changed;
   const d = dlg();
   const form = $('[data-chat-form]', d);
-  const area = $('textarea', form);
+  const area = $('[data-chat-input]', form);
   form.addEventListener('submit', submit);
-  area.addEventListener('input', () => grow(area));
+  // 글자만 다루는 입력칸으로 유지한다: 다 지우면 남는 <br> 을 치워 안내 문구가 다시 보이게 하고, 굵게 같은 서식은 막는다.
+  area.addEventListener('input', (e) => {
+    if (!e.isComposing && !area.innerText.trim() && area.innerHTML) area.textContent = '';
+  });
+  area.addEventListener('beforeinput', (e) => {
+    if (e.inputType.startsWith('format')) e.preventDefault();
+  });
   area.addEventListener('keydown', (e) => {
     // 데스크탑: Enter 전송, Shift+Enter 줄바꿈. 터치 기기는 Enter 가 줄바꿈. 한글 조합 중에는 보내지 않는다.
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || matchMedia('(pointer: coarse)').matches) return;
@@ -504,13 +503,16 @@ export function setupChat(changed) {
     form.requestSubmit();
   });
   // 클립보드의 그림(화면 캡처 등)을 붙여 넣거나 끌어다 놓으면 메시지에 싣는다.
+  // 안드로이드 키보드가 권하는 화면 캡처도 Chrome 이 paste 이벤트(파일)로 넘겨 준다. 글은 서식 없이 넣는다.
   area.addEventListener('paste', (e) => {
-    const files = imageFiles(e.clipboardData);
-    if (!files.length || !cur) return;
     e.preventDefault();
-    addImages(files);
+    if (!cur) return;
+    const files = imageFiles(e.clipboardData);
+    if (files.length) return void addImages(files);
+    const text = e.clipboardData?.getData('text/plain');
+    if (text) document.execCommand('insertText', false, text);
   });
-  // 폰 브라우저는 키보드가 권하는 화면 캡처를 입력칸에 넣어 주지 않아서, 갤러리에서 고르는 버튼을 둔다.
+  // 키보드의 화면 캡처 붙여넣기는 Chrome 설정에 따라 안 될 수 있어서, 갤러리에서 고르는 버튼도 둔다.
   const file = $('[data-chat-file]', d);
   $('[data-chat-pick]', d).addEventListener('click', () => file.click());
   file.addEventListener('change', () => {
@@ -523,9 +525,14 @@ export function setupChat(changed) {
   });
   d.addEventListener('drop', (e) => {
     const files = imageFiles(e.dataTransfer);
-    if (!files.length || !cur) return;
-    e.preventDefault();
-    addImages(files);
+    e.preventDefault(); // 입력칸에 서식 있는 글·그림 태그가 그대로 들어가지 않게
+    if (!cur) return;
+    if (files.length) return void addImages(files);
+    const text = e.dataTransfer?.getData('text/plain');
+    if (text && e.target === area) {
+      area.focus();
+      document.execCommand('insertText', false, text);
+    }
   });
   const setting = (body) => post(body).catch((err) => {
     alert(err.message);

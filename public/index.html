@@ -735,7 +735,8 @@
       <div class="claude-chat-log" data-chat-log></div>
       <form class="claude-chat-form" data-chat-form>
         <div class="claude-chat-attach" data-chat-attach hidden></div>
-        <textarea name="text" rows="1" placeholder="메시지 입력" autocomplete="off"></textarea>
+        <!-- textarea 가 아니라 contenteditable: 안드로이드 Chrome 은 이런 입력칸에만 키보드의 그림(화면 캡처 붙여넣기)을 받는다 -->
+        <div class="claude-chat-input" data-chat-input contenteditable="true" role="textbox" aria-multiline="true" aria-label="메시지" data-placeholder="메시지 입력"></div>
         <button class="btn btn-ghost" data-chat-stop type="button" hidden>중단</button>
         <button class="btn btn-primary" type="submit">보내기</button>
         <div class="claude-chat-tools">

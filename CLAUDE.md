@@ -75,6 +75,9 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
     새 대화는 이어서 `set_permission_mode auto` 도 넣어 자동 모드로 시작한다
   - 붙여 넣은 그림은 화면이 줄여서(JPEG, 긴 변 1568px) 보낸다. 도우미(PowerShell 5.1 `ConvertFrom-Json`)가 2MB 넘는 응답을 못 읽어서
     한 메시지의 그림 합계와 `/in` 한 번에 내려 주는 양을 묶어 둔다 (`MAX_IMAGE_CHARS`, `MAX_IN_CHARS`). 파일에는 미리보기만 남는다
+  - 입력칸은 `textarea` 가 아니라 `contenteditable` 이다. 안드로이드 Chrome 은 이런 입력칸에만 키보드의 그림(화면 캡처 "붙여넣기" 추천)을 받고,
+    받은 그림을 파일이 실린 `paste` 이벤트로 넘긴다 (Chromium `AndroidMediaInsertion` — 기본으로 꺼져 있으면 `chrome://flags` 의
+    "Enable IME media insertion"). 글자만 다루도록 붙여넣기·끌어 놓기·서식 입력을 직접 처리한다. 그 옆 그림 버튼은 갤러리에서 고르는 길
   - 대화 세션은 Remote Control 세션이 아니라 claude.ai 목록에 안 보인다. "새 세션"의 "여는 곳"에서 둘 중 고른다
   - 화면까지 확인하려면 임시 폴더를 cwd 로 서버를 띄우고(`PORT=...`, data 가 cwd 기준) 가짜 poll + 실제 중계 프로세스로 돌린다 — 이 PC 의 도우미는 운영 서버에 붙어 있어 로컬 서버로는 안 온다
 - 세션 목록은 `~/.claude/sessions/<pid>.json` 의 `bridgeSessionId` → `https://claude.ai/code/<bridgeSessionId>`.
