@@ -2231,6 +2231,37 @@ a.target-label:hover {
   border-bottom: 1px solid var(--border);
   background: linear-gradient(var(--statusbar) env(safe-area-inset-top), transparent env(safe-area-inset-top));
 }
+/* 사용량: 한도마다 "이름 17% · 4일 20시간 남음" */
+.claude-chat-usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.claude-chat-usage[hidden] {
+  display: none;
+}
+.chat-usage-item {
+  white-space: nowrap;
+}
+.chat-usage-item b {
+  color: var(--text);
+  font-weight: 600;
+}
+.chat-usage-item[data-level='warn'] b {
+  color: var(--warn);
+}
+.chat-usage-item[data-level='full'] b {
+  color: var(--danger);
+}
 .claude-chat-title {
   flex: 1;
   min-width: 0;

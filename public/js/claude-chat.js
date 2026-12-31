@@ -194,6 +194,43 @@ function showCfg(cfg) {
   $('[data-chat-auto]', d).setAttribute('aria-pressed', String(cfg.mode === 'auto'));
 }
 
+// ── 사용량 ──
+// 서버가 넘겨 주는 값: { five, week, scopes: [{ name, pct, resetsAt, atLimit }] } — pct 는 %, resetsAt 은 epoch 초.
+// scopes 는 일부 모델(Fable 등)이 따로 갖는 주간 한도다. 초기화까지 남은 시간은 1분마다 다시 그린다.
+function leftText(resetsAt) {
+  const min = Math.floor((resetsAt * 1000 - Date.now()) / 60_000);
+  if (min <= 0) return '초기화됨';
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  if (d) return `${d}일 ${h}시간 남음`;
+  return h ? `${h}시간 ${min % 60}분 남음` : `${min}분 남음`;
+}
+
+function showUsage() {
+  const box = $('[data-chat-usage]', dlg());
+  const u = cur?.usage;
+  const rows = [];
+  if (u) {
+    for (const s of u.scopes || []) rows.push([s.name ? `${s.name} 주간` : '모델 전용 주간', s]);
+    if (u.week) rows.push(['전체 주간', u.week]);
+    if (u.five) rows.push(['5시간', u.five]);
+  }
+  box.replaceChildren(...rows.map(([label, w]) => {
+    const node = el('span', 'chat-usage-item');
+    const gone = w.resetsAt && w.resetsAt * 1000 <= Date.now(); // 초기화 시각이 지난 값은 옛 숫자다
+    if (!gone && (w.atLimit || w.pct >= 100)) node.dataset.level = 'full';
+    else if (!gone && w.pct >= 80) node.dataset.level = 'warn';
+    node.append(el('b', '', `${label} ${gone ? 0 : w.pct}%`));
+    if (w.resetsAt) {
+      node.append(` · ${leftText(w.resetsAt)}`);
+      node.title = `초기화: ${new Date(w.resetsAt * 1000).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    }
+    return node;
+  }));
+  box.hidden = !rows.length;
+}
+setInterval(() => cur?.usage && showUsage(), 60_000);
+
 // ── 그림 붙여넣기 ────────────────────────────────────────────
 function draw(source, edge, fill) {
   const scale = Math.min(1, edge / Math.max(source.width, source.height));
@@ -368,6 +405,10 @@ function onEvent(ev) {
     case 'cfg':
       showCfg(ev);
       break;
+    case 'usage':
+      cur.usage = ev;
+      showUsage();
+      break;
     case 'user': {
       const node = el('div', 'chat-msg chat-user');
       const thumbs = (ev.images || []).filter(Boolean);
@@ -516,6 +557,7 @@ export function openChat(host, chat) {
   logEl().replaceChildren();
   showStatus(chat);
   showCfg({});
+  showUsage();
   showImages();
   fitViewport();
   if (!d.open) {
