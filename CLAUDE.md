@@ -45,3 +45,18 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
   `CADDY_HTTPS_PORT`(기본 `443`), `CADDY_SYNC_INTERVAL_MS`(기본 15000)
 - Caddy 쪽 요구사항: Caddyfile 전역 옵션 `admin :2019` + compose 에 `127.0.0.1:2019:2019` 게시
 - admin API 호출은 `fetch` 가 아니라 `node:http` — fetch 의 `Sec-Fetch-Mode` 헤더 때문에 Caddy 가 403 을 낸다
+
+## Claude 탭 (원격지 PC 의 Claude Code 세션)
+
+- PC 에 설치한 도우미(`public/claude-agent.ps1`)가 `POST /api/claude-agent/poll` 로 **먼저 접속**(long-poll, PC 별 Bearer 토큰)해
+  열린 세션을 보고하고 명령을 받아 간다 (`lib/claude-hosts.js`). 그래서 회사망 PC 도 포트를 열 필요가 없다
+- 설치: "PC 추가" 가 만든 링크(`/api/claude-agent/download/<코드>`, 하루 유효, 로그인 불필요)에서 `ysadmin-claude-setup.cmd` 를 받아 실행 →
+  `/api/claude-agent/enroll` 이 PC 를 목록에 올리고 전용 토큰을 준다. 같은 PC(MachineGuid+사용자)면 기존 항목을 이어 쓴다. cmd 파일도 ASCII 만 쓴다
+- 도우미가 하는 일은 셋뿐: 세션 목록 보고, 신뢰된 폴더에서 세션 열기, 자기가 연 세션 닫기 (목록에서 PC 를 지우면 스스로 제거). 임의 명령 실행이나 자동 업데이트는 넣지 않는다
+- 세션 목록은 `~/.claude/sessions/<pid>.json` 의 `bridgeSessionId` → `https://claude.ai/code/<bridgeSessionId>`.
+  강제 종료된 세션은 파일이 남으므로 프로세스가 살아 있는지도 본다. claude.ai 에서 바꾼 이름은 PC 에 남지 않아 별칭(`aliases`)을 따로 둔다
+- 새 세션은 숨긴 콘솔에서 `claude --remote-control "<이름>" --name "<이름>"`. `claude remote-control`(서버 모드)은 폴더마다 하나만 뜨고
+  이전 세션에 다시 붙으려 하므로 쓰지 않는다. 폴더는 `~/.claude.json` 에서 신뢰한 것만
+- `claude-agent.ps1` 은 **ASCII 만** 쓴다 (PowerShell 5.1 이 BOM 없는 파일을 cp949 로 읽음). 고치면 `$AgentVersion` 과 `AGENT_VERSION` 을 같이 올린다
+- PC 쪽 설치 위치: `%LOCALAPPDATA%\ysadmin-claude-agent` (`agent.log`), 자동 시작: `HKCU\...\Run\YsadminClaudeAgent`. 제거: 그 폴더의 스크립트를 `-Uninstall` 로 실행
+- `data/claude-hosts.json`(토큰)·`data/claude-installers.json`(설치 코드)에는 sha256 만 저장. 환경변수 `PUBLIC_URL`(기본 `https://admin.dodsas.duckdns.org`)이 설치 파일이 접속할 주소가 된다

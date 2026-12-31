@@ -25,6 +25,7 @@ import {
 
 const POLL_INTERVAL_MS = 5000;
 const DEFAULT_TAB = features[0]?.id ?? null;
+const LAST_TAB_KEY = 'lastTab';
 
 let pollersStarted = false;
 
@@ -51,6 +52,7 @@ function setupTabs() {
       window.scrollTo({ top: 0, behavior: 'auto' });
       // 탭 줄이 가로 스크롤되는 좁은 화면에서 고른 탭이 잘려 있지 않게 한다.
       tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      sessionStorage.setItem(LAST_TAB_KEY, target);
       onEnterFeature(target);
     });
   });
@@ -80,7 +82,10 @@ function setupAddToggle({ buttonId, formId, openLabel, closeLabel }) {
 async function onAuthenticated() {
   await initTabOrder();
   await refreshAll();
-  if (DEFAULT_TAB) onEnterFeature(DEFAULT_TAB);
+  // 다른 앱에 다녀오는 사이 폰이 이 화면을 정리해 새로 열려도 보던 탭으로 돌아온다.
+  const last = $(`.tab[data-tab="${sessionStorage.getItem(LAST_TAB_KEY)}"]`);
+  if (last && !last.classList.contains('is-active')) last.click();
+  else if (DEFAULT_TAB) onEnterFeature(DEFAULT_TAB);
   if (pollersStarted) return;
   pollersStarted = true;
   startPollers();

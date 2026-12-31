@@ -7,6 +7,7 @@ import { logsFeature } from './logs.js';
 import { apiSitesFeature } from './api-sites.js';
 import { publicApiFeature } from './public-api.js';
 import { caddyFeature } from './caddy.js';
+import { claudeFeature } from './claude.js';
 
 export const features = [
   pcFeature,
@@ -15,6 +16,7 @@ export const features = [
   logsFeature,
   apiSitesFeature,
   caddyFeature,
+  claudeFeature,
   publicApiFeature,
 ];
 

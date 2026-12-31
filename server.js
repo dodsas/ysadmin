@@ -148,8 +148,8 @@ const PUBLIC_API_PATHS = new Set([
   '/api/v1/openapi.json',
 ]);
 
-// 세션 쿠키 대신 자체 인증을 쓰는 경로 prefix — public-api 의 Bearer 토큰.
-const SELF_AUTHED_PREFIXES = ['/api/v1/'];
+// 세션 쿠키 대신 자체 인증을 쓰는 경로 prefix — public-api 와 Claude 도우미의 Bearer 토큰.
+const SELF_AUTHED_PREFIXES = ['/api/v1/', '/api/claude-agent/'];
 
 app.use(async (req, res, next) => {
   if (!req.path.startsWith('/api/')) return next();

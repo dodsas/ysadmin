@@ -6,8 +6,9 @@ import { keepaliveFeature } from './keepalive.js';
 import { logsFeature } from './logs.js';
 import { apiSitesFeature } from './api-sites.js';
 import { caddyFeature } from './caddy.js';
+import { claudeFeature } from './claude.js';
 
-export const features = [pcFeature, menuFeature, keepaliveFeature, logsFeature, apiSitesFeature, caddyFeature];
+export const features = [pcFeature, menuFeature, keepaliveFeature, logsFeature, apiSitesFeature, caddyFeature, claudeFeature];
 
 export function getFeature(id) {
   return features.find((f) => f.id === id) || null;
