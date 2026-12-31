@@ -273,7 +273,12 @@ async function addImages(files) {
   }
 }
 
-const imageFiles = (data) => [...(data?.files || [])].filter((f) => f.type.startsWith('image/'));
+// files 가 비어 있으면 items 에서도 찾는다 (안드로이드 키보드가 넘긴 그림처럼 브라우저가 만들어 넣은 항목 대비).
+function imageFiles(data) {
+  let files = [...(data?.files || [])];
+  if (!files.length) files = [...(data?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+  return files.filter((f) => f.type.startsWith('image/'));
+}
 
 function onEvent(ev) {
   switch (ev.t) {
