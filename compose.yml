@@ -25,6 +25,10 @@ services:
       SSH_KEY_PATH: /app/secrets/ssh_key
       IMAGE_TAG: ${IMAGE_TAG:-latest}
       NODE_ENV: production
+      # 도메인 탭 — Caddy admin API (caddy 컨테이너가 127.0.0.1:2019 로 게시) 와
+      # 인증서 발급 확인용 HTTPS 포트 (caddy 가 호스트에 게시한 8443).
+      CADDY_ADMIN_URL: ${CADDY_ADMIN_URL:-http://127.0.0.1:2019}
+      CADDY_PROBE_ADDR: ${CADDY_PROBE_ADDR:-127.0.0.1:8443}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:${HOST_PORT:-6666}/api/health"]
       interval: 30s

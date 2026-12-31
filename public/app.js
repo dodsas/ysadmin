@@ -149,6 +149,12 @@ setupAddToggle({
   openLabel: '+ 사이트 추가',
   closeLabel: '− 닫기',
 });
+setupAddToggle({
+  buttonId: 'add-caddy-toggle',
+  formId: 'add-caddy-form',
+  openLabel: '+ 도메인 추가',
+  closeLabel: '− 닫기',
+});
 
 (async () => {
   try {

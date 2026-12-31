@@ -34,3 +34,14 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
 - Windows 기본 명령: `shutdown /s /t 0 /f` (OpenSSH 서버 + 관리자 권한 계정)
 - 실패 시 로그(`logger.error('shutdown', ...)`)에 hint 포함:
   암호 오류 / 키 거부 / 연결 거부 / 타임아웃 등 자동 분류
+
+## 도메인 탭 (Caddy 맵핑)
+
+- `https://<도메인>` → `http(s)://<대상>` 리버스 프록시를 Caddy admin API 로 실시간 반영 (`lib/caddy.js`)
+- 진실의 원천은 `data/caddy-mappings.json`. Caddy 재기동으로 설정이 사라져도 15초 주기 동기화가 다시 넣는다
+- ysadmin 이 넣은 항목은 `@id` 가 `ysadmin-` 로 시작. Caddyfile 로 정의된 사이트는 읽기만 하고 건드리지 않는다
+- 인증서: Caddyfile 의 DNS-01(duckdns) 발급 설정을 찾아 새 도메인에도 같은 issuer 를 적용 (`ysadmin-tls` 정책)
+- 환경변수: `CADDY_ADMIN_URL`(기본 `http://127.0.0.1:2019`), `CADDY_PROBE_ADDR`(인증서 확인용, 기본 `127.0.0.1:8443`),
+  `CADDY_HTTPS_PORT`(기본 `443`), `CADDY_SYNC_INTERVAL_MS`(기본 15000)
+- Caddy 쪽 요구사항: Caddyfile 전역 옵션 `admin :2019` + compose 에 `127.0.0.1:2019:2019` 게시
+- admin API 호출은 `fetch` 가 아니라 `node:http` — fetch 의 `Sec-Fetch-Mode` 헤더 때문에 Caddy 가 403 을 낸다

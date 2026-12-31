@@ -39,6 +39,9 @@
         <button class="tab" role="tab" data-tab="apisites" aria-selected="false">
           OPENAPI
         </button>
+        <button class="tab" role="tab" data-tab="caddy" aria-selected="false">
+          도메인
+        </button>
         <div class="tabbar-actions">
           <button
             id="api-keys-link"
@@ -234,6 +237,61 @@
           </table>
         </div>
         <p id="apisites-empty" class="empty">등록된 사이트가 없습니다. 위 입력창에서 추가해주세요.</p>
+      </section>
+
+      <section class="panel" data-panel="caddy">
+        <div class="panel-head">
+          <div>
+            <h2>도메인</h2>
+            <p class="panel-desc">
+              <code>https://도메인</code> 으로 들어온 요청을 지정한 대상 주소로 넘겨줍니다 (Caddy 리버스 프록시).
+              추가·변경 즉시 Caddy 에 반영되고, HTTPS 인증서는 자동으로 발급됩니다.
+              서브도메인 이름만 넣으면 기본 도메인 아래로 등록됩니다 (예: <code>autogame</code> → <code id="caddy-base-example">autogame.기본도메인</code>).
+            </p>
+          </div>
+          <button id="caddy-sync-btn" class="btn btn-ghost" type="button">동기화</button>
+        </div>
+
+        <div id="caddy-status" class="caddy-status" data-state="unknown">
+          <span class="dot"></span>
+          <span id="caddy-status-text">Caddy 상태 확인 중…</span>
+        </div>
+
+        <button
+          id="add-caddy-toggle"
+          class="btn btn-ghost add-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="add-caddy-form"
+        >+ 도메인 추가</button>
+        <form id="add-caddy-form" class="add-form add-form-caddy is-collapsed-mobile" autocomplete="off">
+          <input type="text" name="host" placeholder="서브도메인 (예: autogame)" required autocapitalize="off" spellcheck="false" />
+          <input type="text" name="upstream" placeholder="대상 주소 (예: http://host.containers.internal:2222)" required autocapitalize="off" spellcheck="false" />
+          <input type="text" name="memo" placeholder="메모 (선택)" />
+          <button class="btn btn-primary" type="submit">추가</button>
+        </form>
+
+        <div id="caddy-table-wrap" class="apisites-table-wrap" hidden>
+          <table class="apisites-table caddy-table">
+            <thead>
+              <tr>
+                <th class="apisite-icon-col" aria-label="상태"></th>
+                <th>도메인</th>
+                <th>대상 주소</th>
+                <th>메모</th>
+                <th class="apisite-actions-col" aria-label="작업"></th>
+              </tr>
+            </thead>
+            <tbody id="caddy-tbody"></tbody>
+          </table>
+        </div>
+        <p id="caddy-empty" class="empty">등록된 도메인이 없습니다. 위 입력창에서 추가해주세요.</p>
+
+        <div id="caddy-external" class="caddy-external" hidden>
+          <h3>Caddyfile 에 정의된 사이트</h3>
+          <p class="panel-desc">서버의 Caddyfile 로 관리되는 항목입니다. 여기서는 변경할 수 없습니다.</p>
+          <ul id="caddy-external-list"></ul>
+        </div>
       </section>
 
       <footer class="app-footer">
@@ -463,6 +521,32 @@
         <label>
           <span>용도</span>
           <input name="purpose" type="text" placeholder="선택" />
+        </label>
+        <div class="dialog-actions">
+          <button type="button" data-dialog-cancel>취소</button>
+          <button type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="caddy-settings-dialog" class="settings-dialog">
+      <form id="caddy-settings-form" method="dialog">
+        <h3>도메인 설정</h3>
+        <label>
+          <span>도메인</span>
+          <input name="host" type="text" required autocapitalize="off" spellcheck="false" />
+        </label>
+        <label>
+          <span>대상 주소</span>
+          <input name="upstream" type="text" required autocapitalize="off" spellcheck="false" />
+        </label>
+        <label>
+          <span>메모</span>
+          <input name="memo" type="text" placeholder="선택" />
+        </label>
+        <label class="caddy-check">
+          <input name="tlsInsecure" type="checkbox" />
+          <span>대상이 https:// 일 때 인증서 검증 생략 (사설 인증서)</span>
         </label>
         <div class="dialog-actions">
           <button type="button" data-dialog-cancel>취소</button>

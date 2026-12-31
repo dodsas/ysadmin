@@ -761,6 +761,129 @@ main {
   padding: 6px 10px;
 }
 
+/* ── 도메인(Caddy) 탭 ──────────────────────────────────────── */
+.add-form-caddy {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 200px) auto;
+}
+
+.caddy-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 14px;
+  word-break: break-all;
+}
+
+.caddy-status[data-state='ok'] .dot,
+.caddy-state[data-state='active'] .dot {
+  background: var(--ok);
+}
+
+.caddy-status[data-state='error'] {
+  color: var(--danger);
+}
+
+.caddy-status[data-state='error'] .dot,
+.caddy-state[data-state='conflict'] .dot {
+  background: var(--danger);
+}
+
+.caddy-state[data-state='cert'] .dot,
+.caddy-state[data-state='pending'] .dot {
+  background: var(--warn);
+}
+
+.caddy-state .dot,
+.caddy-status .dot {
+  display: inline-block;
+  flex: none;
+}
+
+.caddy-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.caddy-badge[data-state='active'] {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.caddy-badge[data-state='cert'],
+.caddy-badge[data-state='pending'] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.caddy-badge[data-state='conflict'] {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.caddy-table tr.is-disabled .apisite-name,
+.caddy-table tr.is-disabled .apisite-url {
+  opacity: 0.5;
+}
+
+.caddy-table .apisite-actions-cell .btn + .btn {
+  margin-left: 4px;
+}
+
+.caddy-external {
+  margin-top: 28px;
+}
+
+.caddy-external h3 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+
+.caddy-external ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.caddy-external li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.caddy-external-host {
+  color: var(--text);
+  word-break: break-all;
+}
+
+.caddy-external-up {
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.settings-dialog label.caddy-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-dialog label.caddy-check input {
+  width: auto;
+  flex: none;
+}
+
 .target {
   display: grid;
   grid-template-columns: 28px 100px 1fr auto;
