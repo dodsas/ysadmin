@@ -2531,6 +2531,13 @@ a.target-label:hover {
 .claude-chat-tools select {
   max-width: 60%;
 }
+.claude-chat-pick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  padding: 0;
+}
 .claude-chat-auto[aria-pressed="true"] {
   border-color: var(--primary);
   color: var(--primary);

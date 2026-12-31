@@ -151,6 +151,7 @@ function showStatus({ status, connected }) {
   $('[data-chat-form] [type="submit"]', d).disabled = off;
   $('[data-chat-model]', d).disabled = off;
   $('[data-chat-auto]', d).disabled = off;
+  $('[data-chat-pick]', d).disabled = off;
   $('[data-chat-form] textarea', d).placeholder = status === 'ended' ? '종료된 대화입니다' : connected ? '메시지 입력' : 'PC와 연결되기를 기다리는 중…';
   if (status !== 'busy') dropLive();
 }
@@ -508,6 +509,14 @@ export function setupChat(changed) {
     if (!files.length || !cur) return;
     e.preventDefault();
     addImages(files);
+  });
+  // 폰 브라우저는 키보드가 권하는 화면 캡처를 입력칸에 넣어 주지 않아서, 갤러리에서 고르는 버튼을 둔다.
+  const file = $('[data-chat-file]', d);
+  $('[data-chat-pick]', d).addEventListener('click', () => file.click());
+  file.addEventListener('change', () => {
+    const files = imageFiles(file);
+    file.value = '';
+    if (files.length && cur) addImages(files);
   });
   d.addEventListener('dragover', (e) => {
     if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault();
