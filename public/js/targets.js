@@ -39,37 +39,41 @@ function renderTarget(target) {
   statusEl.dataset.status = target.status || 'unknown';
   $('.status-label', statusEl).textContent = targetStatusLabel(target.status);
 
-  $('[data-label]', node).textContent = target.label || target.url;
+  // 모바일에서는 주소 줄을 숨기므로 이름도 같은 링크로 동작한다.
+  const labelEl = $('[data-label]', node);
+  labelEl.textContent = target.label || target.url;
   const urlEl = $('[data-url]', node);
   urlEl.textContent = target.url;
-  urlEl.href = `/api/targets/${target.id}/go`;
-  if (isStandalone()) {
-    urlEl.removeAttribute('target');
-  } else {
-    urlEl.setAttribute('target', '_blank');
-  }
-  if (target.sso && target.sso.enabled) {
-    urlEl.title = 'SSO 자동 로그인 (토큰 핸드오프)';
-  } else if (target.basicAuth && target.basicAuth.username) {
-    urlEl.title = `Basic 자동 로그인: ${target.basicAuth.username}`;
-  } else {
-    urlEl.title = '';
-  }
-  urlEl.addEventListener('click', (e) => {
-    if (!isStandalone()) return;
-    e.preventDefault();
-    // iOS Safari PWA 는 iframe 안의 third-party 쿠키를 ITP 로 차단해서
-    // SSO 핸드오프 후 타겟이 Set-Cookie 해도 세션이 유지되지 않음 → 로그인 화면이 다시 뜸.
-    // SSO 가 켜진 항목은 PWA 창을 top-level 로 이동시켜 first-party 쿠키로 처리.
-    if (target.sso && target.sso.enabled) {
-      // 복귀 후 forward history (=SSO 체인 + 외부 사이트) 가 남아 edge swipe 로
-      // 재진입되는 것을 막기 위해 플래그를 심는다. setupSsoReturnHistoryTrap 가 읽음.
-      sessionStorage.setItem(SSO_RETURN_FLAG, '1');
-      window.location.href = `/api/targets/${target.id}/go`;
-      return;
+  for (const linkEl of [labelEl, urlEl]) {
+    linkEl.href = `/api/targets/${target.id}/go`;
+    if (isStandalone()) {
+      linkEl.removeAttribute('target');
+    } else {
+      linkEl.setAttribute('target', '_blank');
     }
-    openTargetFrame(target);
-  });
+    if (target.sso && target.sso.enabled) {
+      linkEl.title = 'SSO 자동 로그인 (토큰 핸드오프)';
+    } else if (target.basicAuth && target.basicAuth.username) {
+      linkEl.title = `Basic 자동 로그인: ${target.basicAuth.username}`;
+    } else {
+      linkEl.title = '';
+    }
+    linkEl.addEventListener('click', (e) => {
+      if (!isStandalone()) return;
+      e.preventDefault();
+      // iOS Safari PWA 는 iframe 안의 third-party 쿠키를 ITP 로 차단해서
+      // SSO 핸드오프 후 타겟이 Set-Cookie 해도 세션이 유지되지 않음 → 로그인 화면이 다시 뜸.
+      // SSO 가 켜진 항목은 PWA 창을 top-level 로 이동시켜 first-party 쿠키로 처리.
+      if (target.sso && target.sso.enabled) {
+        // 복귀 후 forward history (=SSO 체인 + 외부 사이트) 가 남아 edge swipe 로
+        // 재진입되는 것을 막기 위해 플래그를 심는다. setupSsoReturnHistoryTrap 가 읽음.
+        sessionStorage.setItem(SSO_RETURN_FLAG, '1');
+        window.location.href = `/api/targets/${target.id}/go`;
+        return;
+      }
+      openTargetFrame(target);
+    });
+  }
 
   const metaParts = [];
   metaParts.push(`주기: ${formatInterval(target.intervalMs)}`);
@@ -92,16 +96,6 @@ function renderTarget(target) {
 
   $('[data-action="settings"]', node).addEventListener('click', () => {
     openTargetSettingsDialog(target);
-  });
-
-  $('[data-action="delete"]', node).addEventListener('click', async () => {
-    if (!confirm(`정말 삭제하시겠습니까?\n${target.url}`)) return;
-    try {
-      await api(`/api/targets/${target.id}`, { method: 'DELETE' });
-      await refreshTargets();
-    } catch (err) {
-      alert(err.message);
-    }
   });
 
   attachDragHandlers(node, target.id, ctx);
@@ -292,7 +286,11 @@ export function setupSsoReturnHistoryTrap() {
   });
 }
 
+// 설정 다이얼로그에 열려 있는 대상 (삭제 확인 문구용).
+let dialogTarget = null;
+
 function openTargetSettingsDialog(target) {
+  dialogTarget = target;
   const dlg = $('#target-settings-dialog');
   const form = $('#target-settings-form');
   form.label.value = target.label || '';
@@ -316,6 +314,18 @@ export function setupTargetSettingsDialog() {
   const dlg = $('#target-settings-dialog');
   const form = $('#target-settings-form');
   form.querySelector('[data-dialog-cancel]').addEventListener('click', () => dlg.close());
+  form.querySelector('[data-dialog-delete]').addEventListener('click', async () => {
+    const target = dialogTarget;
+    if (!target) return;
+    if (!confirm(`정말 삭제하시겠습니까?\n${target.label || target.url}\n${target.url}`)) return;
+    try {
+      await api(`/api/targets/${target.id}`, { method: 'DELETE' });
+      dlg.close();
+      await refreshTargets();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
   form.querySelector('[data-sso-generate]').addEventListener('click', async () => {
     try {
       const { secret } = await api('/api/targets/sso/secret', { method: 'POST' });

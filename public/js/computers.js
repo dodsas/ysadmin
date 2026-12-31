@@ -92,18 +92,6 @@ function bindComputerHandlers(node) {
       await refreshComputers();
     }
   });
-
-  $('[data-action="delete"]', node).addEventListener('click', async () => {
-    const computer = node._computer;
-    if (!computer) return;
-    if (!confirm(`정말 삭제하시겠습니까?\n${computer.label} (${computer.mac})`)) return;
-    try {
-      await api(`/api/computers/${computer.id}`, { method: 'DELETE' });
-      await refreshComputers();
-    } catch (err) {
-      alert(err.message);
-    }
-  });
 }
 
 function updateComputerNode(node, computer) {
@@ -213,7 +201,11 @@ async function pollComputerStatus(id, maxDurationMs, intervalMs) {
   }
 }
 
+// 설정 다이얼로그에 열려 있는 컴퓨터 (삭제 확인 문구용).
+let dialogComputer = null;
+
 function openSettingsDialog(computer) {
+  dialogComputer = computer;
   const dlg = $('#computer-settings-dialog');
   const form = $('#computer-settings-form');
   form.label.value = computer.label || '';
@@ -233,6 +225,18 @@ export function setupSettingsDialog() {
   const dlg = $('#computer-settings-dialog');
   const form = $('#computer-settings-form');
   form.querySelector('[data-dialog-cancel]').addEventListener('click', () => dlg.close());
+  form.querySelector('[data-dialog-delete]').addEventListener('click', async () => {
+    const computer = dialogComputer;
+    if (!computer) return;
+    if (!confirm(`정말 삭제하시겠습니까?\n${computer.label} (${computer.mac})`)) return;
+    try {
+      await api(`/api/computers/${computer.id}`, { method: 'DELETE' });
+      dlg.close();
+      await refreshComputers();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
 
   form.os.addEventListener('change', () => {
     const current = form.shutdownCommand.value.trim();

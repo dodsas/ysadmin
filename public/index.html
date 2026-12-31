@@ -325,14 +325,13 @@
           <span class="status-label"></span>
         </div>
         <div class="target-info">
-          <div class="target-label" data-label></div>
+          <a class="target-label" data-label target="_blank" rel="noreferrer" draggable="false"></a>
           <a class="target-url" data-url target="_blank" rel="noreferrer"></a>
           <div class="target-meta" data-meta></div>
         </div>
         <div class="target-actions">
           <button class="btn btn-ghost" data-action="check" type="button">즉시 체크</button>
           <button class="btn btn-ghost" data-action="settings" type="button" title="설정">⚙</button>
-          <button class="btn btn-danger" data-action="delete" type="button">삭제</button>
         </div>
       </article>
     </template>
@@ -367,7 +366,6 @@
           <button class="btn btn-primary" data-action="toggle" type="button">켜기</button>
           <button class="btn btn-ghost" data-action="status" type="button">확인</button>
           <button class="btn btn-ghost" data-action="settings" type="button" title="설정">⚙</button>
-          <button class="btn btn-danger" data-action="delete" type="button">삭제</button>
         </div>
       </article>
     </template>
@@ -452,6 +450,7 @@
           </label>
         </fieldset>
         <div class="dialog-actions">
+          <button type="button" class="btn btn-danger dialog-delete" data-dialog-delete>삭제</button>
           <button type="button" data-dialog-cancel>취소</button>
           <button type="submit" class="btn btn-primary">저장</button>
         </div>
@@ -502,6 +501,7 @@
           </label>
         </fieldset>
         <div class="dialog-actions">
+          <button type="button" class="btn btn-danger dialog-delete" data-dialog-delete>삭제</button>
           <button type="button" data-dialog-cancel>취소</button>
           <button type="submit" class="btn btn-primary">저장</button>
         </div>
