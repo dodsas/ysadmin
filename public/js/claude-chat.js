@@ -155,18 +155,32 @@ function showStatus({ status, connected }) {
   if (status !== 'busy') dropLive();
 }
 
+// 'claude-opus-5-6' → 'Opus 5.6' (목록에 없는 모델을 쓰고 있을 때 보여 줄 이름)
+const modelName = (id) => {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id);
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : id;
+};
+
 // 모델 선택과 자동 모드 버튼을 지금 설정대로.
 function showCfg(cfg) {
   cur.cfg = cfg;
   const d = dlg();
   const select = $('[data-chat-model]', d);
   const models = cfg.models?.length ? cfg.models.slice() : FALLBACK_MODELS.slice();
-  if (cfg.model && !models.some((m) => m.value === cfg.model)) models.push({ value: cfg.model, label: cfg.model });
-  select.replaceChildren(...models.map((m) => {
+  if (cfg.model && !models.some((m) => m.value === cfg.model)) models.push({ value: cfg.model, label: modelName(cfg.model) });
+  const option = (m) => {
     const opt = el('option', '', m.label);
     opt.value = m.value;
     return opt;
-  }));
+  };
+  select.replaceChildren(...models.filter((m) => !m.old).map(option));
+  const old = models.filter((m) => m.old);
+  if (old.length) {
+    const group = el('optgroup');
+    group.label = '이전 버전';
+    group.append(...old.map(option));
+    select.append(group);
+  }
   if (!cfg.model) {
     const none = el('option', '', '모델');
     none.value = '';
