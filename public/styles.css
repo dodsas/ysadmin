@@ -872,18 +872,6 @@ main {
   word-break: break-all;
 }
 
-.settings-dialog label.caddy-check {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-
-.settings-dialog label.caddy-check input {
-  width: auto;
-  flex: none;
-}
-
 .target {
   display: grid;
   grid-template-columns: 28px 100px 1fr auto;

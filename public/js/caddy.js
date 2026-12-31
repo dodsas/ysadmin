@@ -185,7 +185,6 @@ function openDialog(m) {
   form.host.value = m.host;
   form.upstream.value = m.upstream;
   form.memo.value = m.memo || '';
-  form.tlsInsecure.checked = Boolean(m.tlsInsecure);
   form.dataset.id = m.id;
   dlg.showModal();
 }
@@ -203,7 +202,6 @@ export function setupCaddySettingsDialog() {
       host: form.host.value,
       upstream: form.upstream.value,
       memo: form.memo.value,
-      tlsInsecure: form.tlsInsecure.checked,
     });
     if (ok) dlg.close();
   });
