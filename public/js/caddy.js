@@ -36,6 +36,7 @@ function renderRow(m) {
   link.target = '_blank';
   link.rel = 'noreferrer';
   link.textContent = m.host;
+  link.title = m.host;
   const badge = document.createElement('span');
   badge.className = 'caddy-badge';
   badge.dataset.state = m.state;
@@ -56,7 +57,6 @@ function renderRow(m) {
   if (m.memo) notes.push(m.memo);
   if (m.state !== 'active' && m.state !== 'disabled' && m.stateText) notes.push(m.stateText);
   memoCell.textContent = notes.join(' · ') || '—';
-  memoCell.classList.toggle('is-empty', !notes.length);
 
   const actionsCell = document.createElement('td');
   actionsCell.className = 'apisite-actions-cell';
@@ -73,15 +73,7 @@ function renderRow(m) {
   editBtn.title = '설정';
   editBtn.textContent = '⚙';
   editBtn.addEventListener('click', () => openDialog(m));
-  const delBtn = document.createElement('button');
-  delBtn.className = 'btn btn-danger';
-  delBtn.type = 'button';
-  delBtn.textContent = '삭제';
-  delBtn.addEventListener('click', () => {
-    if (!confirm(`정말 삭제하시겠습니까?\nhttps://${m.host} → ${m.upstream}`)) return;
-    mutate(`/api/caddy/mappings/${m.id}`, 'DELETE');
-  });
-  actionsCell.append(toggleBtn, editBtn, delBtn);
+  actionsCell.append(toggleBtn, editBtn);
 
   tr.append(stateCell, hostCell, upCell, memoCell, actionsCell);
   return tr;
@@ -180,7 +172,11 @@ export function setupCaddyAddForm() {
   });
 }
 
+// 설정 다이얼로그에 열려 있는 맵핑 (삭제 확인 문구용).
+let dialogMapping = null;
+
 function openDialog(m) {
+  dialogMapping = m;
   const dlg = $('#caddy-settings-dialog');
   const form = $('#caddy-settings-form');
   form.host.value = m.host;
@@ -195,6 +191,12 @@ export function setupCaddySettingsDialog() {
   const form = $('#caddy-settings-form');
   if (!dlg || !form) return;
   form.querySelector('[data-dialog-cancel]').addEventListener('click', () => dlg.close());
+  form.querySelector('[data-dialog-delete]').addEventListener('click', async () => {
+    const m = dialogMapping;
+    if (!m) return;
+    if (!confirm(`정말 삭제하시겠습니까?\nhttps://${m.host} → ${m.upstream}`)) return;
+    if (await mutate(`/api/caddy/mappings/${m.id}`, 'DELETE')) dlg.close();
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = form.dataset.id;

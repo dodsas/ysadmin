@@ -1462,26 +1462,19 @@ a.target-label:hover {
   .apisites-table:not(.caddy-table) tbody .apisite-purpose-cell {
     display: none;
   }
-  /* 도메인 탭은 이름이 길고 버튼이 3개라 한 줄에 못 들어간다
-     → 이름 / 주소 / (메모 + 버튼) 세 줄 */
-  .caddy-table tbody .apisite-name-cell,
-  .caddy-table .apisite-url-cell {
-    grid-column: 2 / -1;
-  }
-  .caddy-table .apisite-purpose-cell {
-    grid-column: 2;
-    grid-row: 3;
-    min-width: 0;
-  }
-  .caddy-table .apisite-purpose-cell.is-empty {
-    visibility: hidden;
-  }
+  /* 도메인 탭은 상태점 + 이름 + 버튼 한 줄만. 주소·메모·상태 글자는 데스크탑에서 */
+  .caddy-table tbody .apisite-url-cell,
+  .caddy-table tbody .apisite-purpose-cell,
   .caddy-table .caddy-badge {
-    margin-left: 0;
+    display: none;
+  }
+  .caddy-table .apisite-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .caddy-table .apisite-actions-cell {
-    grid-row: 3;
-    margin-top: 4px;
+    grid-row: 1;
   }
 }
 
