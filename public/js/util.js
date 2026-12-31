@@ -3,8 +3,16 @@ export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel
 
 export function formatTimestamp(iso) {
   if (!iso) return '아직 체크 전';
-  const d = new Date(iso);
-  return d.toLocaleString('ko-KR', { hour12: false });
+  return formatDateTime(iso);
+}
+
+// 'YYYY-MM-DD HH:mm:ss' — 좁은 화면에서도 한 줄에 들어가도록 모든 탭이 같은 표기를 쓴다.
+export function formatDateTime(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const pad = (n) => String(n).padStart(2, '0');
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 export function targetStatusLabel(status) {

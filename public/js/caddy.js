@@ -56,6 +56,7 @@ function renderRow(m) {
   if (m.memo) notes.push(m.memo);
   if (m.state !== 'active' && m.state !== 'disabled' && m.stateText) notes.push(m.stateText);
   memoCell.textContent = notes.join(' · ') || '—';
+  memoCell.classList.toggle('is-empty', !notes.length);
 
   const actionsCell = document.createElement('td');
   actionsCell.className = 'apisite-actions-cell';

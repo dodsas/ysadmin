@@ -49,6 +49,8 @@ function setupTabs() {
       // scrollTop 보정을 하면서 sticky header 가 한 프레임 깜빡인다.
       // 탭 전환 시 즉시 최상단으로 이동시켜 transient state 를 없앤다.
       window.scrollTo({ top: 0, behavior: 'auto' });
+      // 탭 줄이 가로 스크롤되는 좁은 화면에서 고른 탭이 잘려 있지 않게 한다.
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       onEnterFeature(target);
     });
   });

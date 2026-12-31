@@ -1,4 +1,7 @@
+/* 폼 컨트롤·스크롤바·시스템 UI 도 어두운 테마로 */
 :root {
+  color-scheme: dark;
+  --banner-h: 52px;
   --bg: #0f1115;
   --surface: #161a22;
   --surface-2: #1e2330;
@@ -73,8 +76,10 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  /* 탭 줄이 가로 스크롤될 때 버튼이 찌그러지지 않게 */
+  /* 탭 줄이 가로 스크롤돼도 버튼은 우측 끝에 고정 */
   flex-shrink: 0;
+  position: sticky;
+  right: 0;
 }
 
 /* 그룹 내부 액션이 모두 숨겨졌을 때는 빈 공간도 차지하지 않음 */
@@ -121,9 +126,10 @@ body {
   gap: 12px;
   background: linear-gradient(90deg, #1f3a8a, #2563eb);
   color: white;
-  padding-top: calc(10px + env(safe-area-inset-top));
+  height: calc(var(--banner-h) + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   padding-right: calc(16px + env(safe-area-inset-right));
-  padding-bottom: 10px;
+  padding-bottom: 0;
   padding-left: calc(16px + env(safe-area-inset-left));
   border-bottom: 1px solid var(--border);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
@@ -131,7 +137,13 @@ body {
 }
 
 body.has-update {
-  padding-top: calc(48px + env(safe-area-inset-top));
+  padding-top: calc(var(--banner-h) + env(safe-area-inset-top));
+}
+
+/* 배너가 safe-area 를 이미 차지하므로 탭바는 그 바로 아래에 붙는다 */
+body.has-update .app-header {
+  top: calc(var(--banner-h) + env(safe-area-inset-top));
+  padding-top: 4px;
 }
 
 .update-banner[hidden] {
@@ -392,6 +404,8 @@ main {
   margin: 0;
   color: var(--muted);
   max-width: 640px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .add-toggle {
@@ -541,6 +555,7 @@ main {
 }
 
 .settings-dialog fieldset {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 12px;
@@ -553,6 +568,19 @@ main {
   color: var(--muted);
   font-size: 12px;
   padding: 0 6px;
+}
+
+.dialog-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.dialog-hint a {
+  color: var(--primary);
 }
 
 .dialog-actions {
@@ -570,6 +598,7 @@ main {
 
 .row-inline input {
   flex: 1;
+  min-width: 0;
 }
 
 .api-keys-panel {
@@ -579,13 +608,15 @@ main {
   padding: 24px;
 }
 
-.api-key-create {
-  display: flex;
+.settings-dialog .api-key-create {
+  flex-direction: row;
   gap: 6px;
+  padding: 0;
 }
 
 .api-key-create input {
   flex: 1;
+  min-width: 0;
 }
 
 .api-key-issued {
@@ -633,7 +664,9 @@ main {
   font-size: 12px;
   color: var(--muted);
   margin-top: 2px;
-  word-break: break-all;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
 }
 
 .api-key-hint {
@@ -757,7 +790,14 @@ main {
 
 .apisite-purpose-cell {
   color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: break-word;
   font-size: 13px;
+}
+
+/* 용도 태그는 모바일에서만 이름 옆에 표시 (데스크탑은 용도 칸) */
+.apisite-tag {
+  display: none;
 }
 
 .apisite-actions-cell {
@@ -770,6 +810,15 @@ main {
 }
 
 /* ── 도메인(Caddy) 탭 ──────────────────────────────────────── */
+/* 대상 주소가 포트 중간에서 끊기지 않도록 주소 칸에 폭을 우선 배분 */
+.caddy-table th:nth-child(2) {
+  width: 34%;
+}
+
+.caddy-table th:nth-child(3) {
+  width: 29%;
+}
+
 .add-form-caddy {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 200px) auto;
 }
@@ -870,6 +919,10 @@ main {
   border-bottom: 1px solid var(--border);
 }
 
+.caddy-external li:last-child {
+  border-bottom: 0;
+}
+
 .caddy-external-host {
   color: var(--text);
   word-break: break-all;
@@ -894,7 +947,7 @@ main {
 }
 
 .add-form-computers {
-  grid-template-columns: 1fr 180px 180px auto;
+  grid-template-columns: 1fr 160px 220px auto;
 }
 
 .add-form-apisites {
@@ -1324,7 +1377,7 @@ main {
   }
   .apisites-table tr {
     display: grid;
-    grid-template-columns: 24px 1fr auto;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
     gap: 2px 10px;
     align-items: center;
     padding: 12px 14px;
@@ -1342,45 +1395,68 @@ main {
     grid-column: 1;
     grid-row: 1;
   }
-  .apisite-name-cell {
+  .apisites-table tbody .apisite-name-cell {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
-  }
-  .apisite-actions-cell {
-    grid-column: 3;
-    grid-row: 1;
-    text-align: right;
-  }
-  .apisite-url-cell {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin-top: 6px;
-  }
-  .apisite-purpose-cell {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    margin-top: 2px;
-  }
-  /* 도메인 탭은 이름이 길고 버튼이 3개라 한 줄에 못 들어간다 → 버튼을 맨 아래 줄로 */
-  .caddy-table tbody .apisite-name-cell {
-    grid-column: 2 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 2px 8px;
   }
-  .caddy-table .apisite-name {
+  .apisite-name {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .apisite-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 12px;
+    word-break: keep-all;
+  }
+  /* 주소는 이름 바로 아래, 버튼은 두 줄의 가운데 */
+  .apisite-url-cell {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+  .apisites-table:not(.caddy-table) .apisite-url {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .apisite-actions-cell {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    text-align: right;
+  }
+  .apisites-table:not(.caddy-table) tbody .apisite-purpose-cell {
+    display: none;
+  }
+  /* 도메인 탭은 이름이 길고 버튼이 3개라 한 줄에 못 들어간다
+     → 이름 / 주소 / (메모 + 버튼) 세 줄 */
+  .caddy-table tbody .apisite-name-cell,
+  .caddy-table .apisite-url-cell {
+    grid-column: 2 / -1;
+  }
+  .caddy-table .apisite-purpose-cell {
+    grid-column: 2;
+    grid-row: 3;
+    min-width: 0;
+  }
+  .caddy-table .apisite-purpose-cell.is-empty {
+    visibility: hidden;
   }
   .caddy-table .caddy-badge {
     margin-left: 0;
   }
   .caddy-table .apisite-actions-cell {
-    grid-column: 1 / -1;
-    grid-row: 4;
-    margin-top: 6px;
+    grid-row: 3;
+    margin-top: 4px;
   }
 }
 
@@ -1477,15 +1553,29 @@ main {
   .app-header {
     /* 단축속성 절대 사용 금지 — safe-area-inset-top 이 덮이면 다이나믹 아일랜드에 탭이 가려짐 */
     padding-top: calc(6px + env(safe-area-inset-top));
-    padding-right: calc(12px + env(safe-area-inset-right));
+    padding-right: calc(8px + env(safe-area-inset-right));
     padding-bottom: 0;
-    padding-left: calc(12px + env(safe-area-inset-left));
+    padding-left: calc(8px + env(safe-area-inset-left));
   }
   .tab {
     /* 모바일에서도 44pt 터치 영역 유지 */
-    padding: 12px 14px;
+    /* 탭 6개 + 우측 버튼이 412px 폭에 다 들어오는 여백 */
+    padding: 12px 7px;
     min-height: 44px;
     font-size: 13px;
+  }
+  .tabs {
+    gap: 0;
+    /* 고정된 우측 버튼에 가려지지 않는 위치까지 스크롤 */
+    scroll-padding-right: 80px;
+  }
+  .tabbar-actions {
+    padding-left: 10px;
+    background: linear-gradient(90deg, transparent, var(--bg) 10px);
+  }
+  .tabbar-action {
+    width: 32px;
+    height: 40px;
   }
   main {
     padding-top: 12px;
@@ -1494,7 +1584,12 @@ main {
     padding-left: calc(12px + env(safe-area-inset-left));
   }
   .panel-head {
+    align-items: center;
     margin-bottom: 10px;
+  }
+  .panel-head .btn {
+    padding: 6px 10px;
+    font-size: 13px;
   }
   .panel-head h2 {
     font-size: 17px;
@@ -1527,8 +1622,8 @@ main {
   }
   .target,
   .target.computer {
-    grid-template-columns: 22px auto 1fr;
-    gap: 2px 8px;
+    grid-template-columns: 22px auto minmax(0, 1fr);
+    gap: 2px 10px;
     padding: 10px 12px;
   }
   .target-info {
@@ -1557,16 +1652,14 @@ main {
     align-self: center;
     min-width: 0;
   }
+  /* 주소·상태는 이름과 같은 세로선에 맞춘다 */
   .target-url {
-    grid-column: 1 / -1;
+    grid-column: 3;
     grid-row: 2;
-    margin-top: 8px;
   }
   .target-meta {
-    grid-column: 1 / -1;
+    grid-column: 3;
     grid-row: 3;
-    margin-top: 2px;
-    font-size: 11px;
   }
   .target-actions {
     grid-column: 1 / -1;

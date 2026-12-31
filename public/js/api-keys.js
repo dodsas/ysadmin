@@ -1,12 +1,7 @@
-import { $, api } from './util.js';
+import { $, api, formatDateTime } from './util.js';
 
 function fmtDate(s) {
-  if (!s) return '미사용';
-  try {
-    return new Date(s).toLocaleString('ko-KR', { hour12: false });
-  } catch {
-    return s;
-  }
+  return s ? formatDateTime(s) : '미사용';
 }
 
 async function refresh() {
@@ -26,8 +21,8 @@ async function refresh() {
           <div class="api-key-label"></div>
           <div class="api-key-meta">
             <code class="api-key-hint"></code>
-            · 발급 <span data-created></span>
-            · 최근 <span data-last></span>
+            <span>발급 <span data-created></span></span>
+            <span>최근 <span data-last></span></span>
           </div>
         </div>
         <button class="btn btn-danger" type="button" data-revoke>폐기</button>`;

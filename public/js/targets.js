@@ -76,6 +76,8 @@ function renderTarget(target) {
   metaParts.push(`마지막 체크: ${formatTimestamp(target.lastCheckedAt)}`);
   if (target.lastStatusCode != null) metaParts.push(`HTTP ${target.lastStatusCode}`);
   if (target.lastLatencyMs != null) metaParts.push(`${target.lastLatencyMs}ms`);
+  // 항목 중간('HTTP / 200')이 아니라 항목 사이에서만 줄이 바뀌게 한다.
+  metaParts.forEach((part, i) => (metaParts[i] = part.replaceAll(' ', '\u00a0')));
   if (target.lastError) metaParts.push(`오류: ${target.lastError}`);
   $('[data-meta]', node).textContent = metaParts.join(' · ');
 

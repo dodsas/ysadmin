@@ -1,15 +1,11 @@
-import { $, api } from './util.js';
+import { $, api, formatDateTime } from './util.js';
 
 const MSG_PREVIEW_MAX = 220;
 
 let lastEntries = [];
 
 function formatTs(ts) {
-  if (!ts) return '-';
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return ts;
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return ts ? formatDateTime(ts) : '-';
 }
 
 function truncate(s, n) {

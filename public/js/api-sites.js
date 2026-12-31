@@ -7,7 +7,7 @@ const ctx = { tbody: null };
 const FALLBACK_ICON =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="%238b93a7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8b93a7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
   );
 
 export function setApiSitesContainer(el) {
@@ -20,6 +20,11 @@ function hostnameOf(url) {
   } catch {
     return url;
   }
+}
+
+// 표에는 'https://' 와 끝 슬래시를 뗀 주소만 보여준다 (링크는 원래 주소).
+function displayUrl(url) {
+  return String(url).replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
 function renderRow(site) {
@@ -49,6 +54,13 @@ function renderRow(site) {
   nameLink.rel = 'noreferrer';
   nameLink.textContent = site.name || hostnameOf(site.url);
   nameCell.appendChild(nameLink);
+  if (site.purpose) {
+    // 모바일 전용 — 용도 칸 대신 이름 옆에 붙는다 (CSS 로 전환).
+    const tag = document.createElement('span');
+    tag.className = 'apisite-tag';
+    tag.textContent = site.purpose;
+    nameCell.appendChild(tag);
+  }
 
   const urlCell = document.createElement('td');
   urlCell.className = 'apisite-url-cell';
@@ -57,7 +69,8 @@ function renderRow(site) {
   urlLink.href = site.url;
   urlLink.target = '_blank';
   urlLink.rel = 'noreferrer';
-  urlLink.textContent = site.url;
+  urlLink.textContent = displayUrl(site.url);
+  urlLink.title = site.url;
   urlCell.appendChild(urlLink);
 
   const purposeCell = document.createElement('td');

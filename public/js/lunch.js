@@ -1,4 +1,4 @@
-import { $, api } from './util.js';
+import { $, api, formatDateTime } from './util.js';
 
 function formatPrice(p) {
   const n = Number(p);
@@ -7,8 +7,7 @@ function formatPrice(p) {
 }
 
 function formatTime(iso) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleString('ko-KR', { hour12: false });
+  return iso ? formatDateTime(iso) : '';
 }
 
 function renderMeta(meta, opts = {}) {
