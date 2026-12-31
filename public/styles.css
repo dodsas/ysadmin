@@ -2026,6 +2026,19 @@ a.target-label:hover {
   color: var(--muted);
   font-size: 12px;
 }
+.claude-kind {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+[data-kind='chat'] .claude-kind {
+  border-color: var(--primary);
+  color: var(--primary);
+}
 .claude-go {
   flex: none;
   width: 18px;

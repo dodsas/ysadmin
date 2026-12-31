@@ -143,7 +143,7 @@ function showStatus({ status, connected }) {
   const d = dlg();
   d.dataset.status = status;
   const label = connected ? STATUS[status] || '' : 'PC 연결 끊김';
-  $('[data-chat-meta]', d).textContent = [cur.host.label, baseName(cur.chat.folder), label].filter(Boolean).join(' · ');
+  $('[data-chat-meta]', d).textContent = ['직접 연결', cur.host.label, baseName(cur.chat.folder), label].filter(Boolean).join(' · ');
   const working = connected && (status === 'busy' || status === 'waiting');
   $('[data-chat-stop]', d).hidden = !working;
   const off = status === 'ended' || !connected;

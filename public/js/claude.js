@@ -12,6 +12,17 @@ export function setClaudeContainer(el) {
 const sessionUrl = (id) => `https://claude.ai/code/${encodeURIComponent(id)}`;
 const baseName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 const STATUS = { busy: '작업 중', waiting: '답변 기다림', idle: '대기 중' };
+// 어떻게 붙은 세션인지: 이 화면에서 직접 주고받는 대화 / claude.ai 로 여는 Remote Control.
+const KIND = {
+  chat: { label: '직접', title: '이 화면에서 직접 주고받는 대화' },
+  rc: { label: 'RC', title: 'Remote Control 세션 — claude.ai 에서 열립니다' },
+};
+function setKind(row, kind) {
+  const badge = $('[data-kind]', row);
+  row.dataset.kind = kind;
+  badge.textContent = KIND[kind].label;
+  badge.title = KIND[kind].title;
+}
 const CHAT_STATUS = { starting: '시작 중', busy: '작업 중', waiting: '승인 기다림', idle: '대기 중', ended: '종료됨' };
 
 function ago(ms) {
@@ -35,6 +46,7 @@ function sessionRow(host, s) {
   // 새 창으로 연다: PWA 에서는 위에 겹친 창(또는 Claude 앱)으로 열려 뒤로가기로 돌아오고, 이 화면은 그대로 남는다.
   link.href = sessionUrl(s.id);
   row.dataset.status = s.status;
+  setKind(row, 'rc');
   $('[data-name]', row).textContent = s.name || baseName(s.folder);
   $('[data-meta]', row).textContent = [STATUS[s.status], baseName(s.folder), s.status === 'busy' ? '' : ago(s.updatedAt || s.startedAt)]
     .filter(Boolean)
@@ -54,8 +66,9 @@ function chatRow(host, c) {
     openChat(host, c);
   });
   row.dataset.status = c.connected ? c.status : 'ended';
+  setKind(row, 'chat');
   $('[data-name]', row).textContent = c.name;
-  $('[data-meta]', row).textContent = ['대화', c.connected ? CHAT_STATUS[c.status] : 'PC 연결 끊김', baseName(c.folder), c.status === 'busy' ? '' : ago(c.updatedAt)]
+  $('[data-meta]', row).textContent = [c.connected ? CHAT_STATUS[c.status] : 'PC 연결 끊김', baseName(c.folder), c.status === 'busy' ? '' : ago(c.updatedAt)]
     .filter(Boolean)
     .join(' · ');
   $('[data-action="session"]', row).remove(); // 종료는 대화 화면 안에서
