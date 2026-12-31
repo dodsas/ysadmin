@@ -152,6 +152,8 @@ function showStatus({ status, connected }) {
   $('[data-chat-model]', d).disabled = off;
   $('[data-chat-auto]', d).disabled = off;
   $('[data-chat-pick]', d).disabled = off;
+  $('[data-chat-paste]', d).disabled = off;
+  if (off) hideClip();
   $('[data-chat-input]', d).dataset.placeholder = status === 'ended' ? '종료된 대화입니다' : connected ? '메시지 입력' : 'PC와 연결되기를 기다리는 중…';
   if (status !== 'busy') dropLive();
 }
@@ -278,6 +280,84 @@ function imageFiles(data) {
   let files = [...(data?.files || [])];
   if (!files.length) files = [...(data?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
   return files.filter((f) => f.type.startsWith('image/'));
+}
+
+// ── 클립보드의 그림 권하기 ──
+// 폰 키보드는 앱에서 화면 캡처를 "붙여넣기"로 권해 주지만 브라우저의 입력칸에는 (브라우저 설정에 따라) 권하지 않는다.
+// 그래서 같은 일을 직접 한다: 입력칸을 누르면 클립보드를 보고, 새 그림이 있으면 입력칸 위에 "붙여넣기"를 띄운다.
+// 클립보드를 읽어도 되는지 묻는 창은 붙여넣기 버튼을 눌렀을 때만 뜬다. 한 번 허용하면 그 뒤로는 저절로 권한다.
+const CLIP_DONE_KEY = 'chatClipDone';
+const canReadClip = () => !!navigator.clipboard?.read;
+let clip = null; // 권하고 있는 그림 { file, sig, url }
+let clipBusy = false;
+
+async function readClipImage() {
+  for (const item of await navigator.clipboard.read()) {
+    const type = item.types.find((t) => t.startsWith('image/'));
+    if (!type) continue;
+    const blob = await item.getType(type);
+    return new File([blob], 'clipboard', { type: blob.type || type });
+  }
+  return null;
+}
+
+// 이미 붙였거나 닫은 그림을 다시 권하지 않으려고 그림마다 짧은 표식을 만든다 (크기 + 군데군데 바이트)
+async function clipSig(file) {
+  let hash = file.size;
+  for (const at of [0, 0.25, 0.5, 0.75]) {
+    const start = Math.floor(file.size * at);
+    for (const byte of new Uint8Array(await file.slice(start, start + 2048).arrayBuffer())) hash = (hash * 31 + byte) >>> 0;
+  }
+  return `${file.size}:${hash}`;
+}
+
+function hideClip() {
+  if (clip) URL.revokeObjectURL(clip.url);
+  clip = null;
+  $('[data-chat-clip]', dlg()).hidden = true;
+}
+
+function clipDone(sig) {
+  try {
+    sessionStorage.setItem(CLIP_DONE_KEY, sig);
+  } catch {
+    /* 저장이 막혀 있으면 이번 화면에서만 기억 */
+  }
+  hideClip();
+}
+
+async function offerClip() {
+  if (!cur || cur.status === 'ended' || clipBusy || !canReadClip()) return;
+  clipBusy = true;
+  try {
+    const state = await navigator.permissions.query({ name: 'clipboard-read' }).then((p) => p.state, () => 'prompt');
+    if (state !== 'granted') return;
+    const file = await readClipImage();
+    const sig = file && (await clipSig(file));
+    if (!file || sig === sessionStorage.getItem(CLIP_DONE_KEY)) return hideClip();
+    if (clip?.sig === sig) return;
+    hideClip();
+    clip = { file, sig, url: URL.createObjectURL(file) };
+    const box = $('[data-chat-clip]', dlg());
+    $('img', box).src = clip.url;
+    box.hidden = false;
+  } catch {
+    /* 창에 초점이 없거나 읽기가 막힌 경우: 권하지 않을 뿐이다 */
+  } finally {
+    clipBusy = false;
+  }
+}
+
+async function pasteClip() {
+  if (!cur) return;
+  try {
+    const file = clip?.file || (await readClipImage());
+    if (!file) return alert('클립보드에 그림이 없습니다.');
+    clipDone(clip?.sig || (await clipSig(file)));
+    addImages([file]);
+  } catch {
+    alert('클립보드를 읽지 못했습니다. 브라우저에서 이 사이트의 클립보드 권한을 허용해 주세요.');
+  }
 }
 
 function onEvent(ev) {
@@ -443,12 +523,14 @@ export function openChat(host, chat) {
     history.pushState({ claudeChat: true }, ''); // 뒤로 가기(스와이프)가 이 화면만 닫게
   }
   connect();
+  offerClip();
   if (!matchMedia('(pointer: coarse)').matches) $('[data-chat-input]', d).focus();
 }
 
 function closeStream() {
   cur?.es?.close();
   cur = null;
+  hideClip();
 }
 
 function closeView() {
@@ -516,6 +598,17 @@ export function setupChat(changed) {
     if (files.length) return void addImages(files);
     const text = e.clipboardData?.getData('text/plain');
     if (text) document.execCommand('insertText', false, text);
+  });
+  // 클립보드의 그림 권하기 (위 offerClip): 입력칸을 누를 때와 이 화면으로 돌아올 때 본다.
+  $('[data-chat-paste]', d).hidden = !canReadClip(); // https 가 아니면 클립보드를 읽을 수 없다
+  $('[data-chat-paste]', d).addEventListener('click', pasteClip);
+  $('[data-chat-clip-take]', d).addEventListener('click', pasteClip);
+  $('[data-chat-clip-drop]', d).addEventListener('click', () => clip && clipDone(clip.sig));
+  area.addEventListener('focus', offerClip);
+  area.addEventListener('pointerdown', offerClip);
+  window.addEventListener('focus', offerClip);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) offerClip();
   });
   // 키보드의 화면 캡처 붙여넣기는 Chrome 설정에 따라 안 될 수 있어서, 갤러리에서 고르는 버튼도 둔다.
   const file = $('[data-chat-file]', d);

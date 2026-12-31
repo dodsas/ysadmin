@@ -2477,6 +2477,7 @@ a.target-label:hover {
   gap: 8px;
   width: 100%;
 }
+.claude-chat-pick[hidden],
 .claude-chat-attach[hidden] {
   display: none;
 }
@@ -2545,6 +2546,43 @@ a.target-label:hover {
 }
 .claude-chat-tools select {
   max-width: 60%;
+}
+.claude-chat-clip {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.claude-chat-clip[hidden] {
+  display: none;
+}
+.claude-chat-clip button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.claude-chat-clip img {
+  width: 44px;
+  height: 28px;
+  border-radius: 5px;
+  object-fit: cover;
+  object-position: top;
+}
+.claude-chat-clip [data-chat-clip-drop] {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+  border-color: var(--border);
+  color: var(--muted);
 }
 .claude-chat-pick {
   display: grid;

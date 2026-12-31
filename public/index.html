@@ -734,6 +734,10 @@
       </header>
       <div class="claude-chat-log" data-chat-log></div>
       <form class="claude-chat-form" data-chat-form>
+        <div class="claude-chat-clip" data-chat-clip hidden>
+          <button type="button" data-chat-clip-take><img alt="" /><span>붙여넣기</span></button>
+          <button type="button" data-chat-clip-drop aria-label="닫기" title="닫기">✕</button>
+        </div>
         <div class="claude-chat-attach" data-chat-attach hidden></div>
         <!-- textarea 가 아니라 contenteditable: 안드로이드 Chrome 은 이런 입력칸에만 키보드의 그림(화면 캡처 붙여넣기)을 받는다 -->
         <div class="claude-chat-input" data-chat-input contenteditable="true" role="textbox" aria-multiline="true" aria-label="메시지" data-placeholder="메시지 입력"></div>
@@ -745,6 +749,12 @@
               <rect x="3" y="3" width="18" height="18" rx="2"/>
               <circle cx="8.5" cy="8.5" r="1.5"/>
               <polyline points="21 15 16 10 5 21"/>
+            </svg>
+          </button>
+          <button class="claude-chat-auto claude-chat-pick" data-chat-paste type="button" title="클립보드의 그림 붙여넣기" aria-label="클립보드의 그림 붙여넣기">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="8" y="2" width="8" height="4" rx="1"/>
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
             </svg>
           </button>
           <input data-chat-file type="file" accept="image/*" multiple hidden />

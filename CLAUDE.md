@@ -78,6 +78,9 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
   - 입력칸은 `textarea` 가 아니라 `contenteditable` 이다. 안드로이드 Chrome 은 이런 입력칸에만 키보드의 그림(화면 캡처 "붙여넣기" 추천)을 받고,
     받은 그림을 파일이 실린 `paste` 이벤트로 넘긴다 (Chromium `AndroidMediaInsertion` — 기본으로 꺼져 있으면 `chrome://flags` 의
     "Enable IME media insertion"). 글자만 다루도록 붙여넣기·끌어 놓기·서식 입력을 직접 처리한다. 그 옆 그림 버튼은 갤러리에서 고르는 길
+  - 그 플래그가 없는 브라우저(예: Chromium 159 기반 Brave)를 위해 화면이 직접 권한다: 입력칸을 누르면 `navigator.clipboard.read()` 로 클립보드를 보고
+    새 그림이 있으면 입력칸 위에 "붙여넣기" 칩을 띄운다 (`offerClip`). 권한을 묻는 창은 클립보드 버튼을 눌렀을 때만 뜨고, 허용한 뒤부터 저절로 권한다.
+    https 에서만 된다. 붙였거나 닫은 그림은 `sessionStorage.chatClipDone` 의 표식으로 다시 권하지 않는다
   - 대화 세션은 Remote Control 세션이 아니라 claude.ai 목록에 안 보인다. "새 세션"의 "여는 곳"에서 둘 중 고른다
   - 화면까지 확인하려면 임시 폴더를 cwd 로 서버를 띄우고(`PORT=...`, data 가 cwd 기준) 가짜 poll + 실제 중계 프로세스로 돌린다 — 이 PC 의 도우미는 운영 서버에 붙어 있어 로컬 서버로는 안 온다
 - 세션 목록은 `~/.claude/sessions/<pid>.json` 의 `bridgeSessionId` → `https://claude.ai/code/<bridgeSessionId>`.
