@@ -73,6 +73,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  /* 탭 줄이 가로 스크롤될 때 버튼이 찌그러지지 않게 */
+  flex-shrink: 0;
 }
 
 /* 그룹 내부 액션이 모두 숨겨졌을 때는 빈 공간도 차지하지 않음 */
@@ -214,6 +216,9 @@ body.has-update {
   }
   main {
     flex: 1;
+    /* 세로 flex 자식은 margin: 0 auto 이면 늘어나지 않고 내용 폭으로 줄어든다.
+       폭을 명시해 브라우저 모드와 같은 너비(max-width 까지)로 채운다. */
+    width: 100%;
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -298,6 +303,9 @@ body.has-update {
   /* .tabbar-action 이 margin-left:auto 로 우측 끝으로 가도록 */
   width: 100%;
   /* 가로 스크롤은 tab 들이 너무 많아질 때만. align-items center 와 충돌 없게 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 
@@ -1353,6 +1361,26 @@ main {
     grid-column: 1 / -1;
     grid-row: 3;
     margin-top: 2px;
+  }
+  /* 도메인 탭은 이름이 길고 버튼이 3개라 한 줄에 못 들어간다 → 버튼을 맨 아래 줄로 */
+  .caddy-table tbody .apisite-name-cell {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .caddy-table .apisite-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .caddy-table .caddy-badge {
+    margin-left: 0;
+  }
+  .caddy-table .apisite-actions-cell {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin-top: 6px;
   }
 }
 
