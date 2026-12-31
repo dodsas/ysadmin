@@ -52,11 +52,22 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
   열린 세션을 보고하고 명령을 받아 간다 (`lib/claude-hosts.js`). 그래서 회사망 PC 도 포트를 열 필요가 없다
 - 설치: "PC 추가" 가 만든 링크(`/api/claude-agent/download/<코드>`, 하루 유효, 로그인 불필요)에서 `ysadmin-claude-setup.cmd` 를 받아 실행 →
   `/api/claude-agent/enroll` 이 PC 를 목록에 올리고 전용 토큰을 준다. 같은 PC(MachineGuid+사용자)면 기존 항목을 이어 쓴다. cmd 파일도 ASCII 만 쓴다
-- 도우미가 하는 일은 셋뿐: 세션 목록 보고, 신뢰된 폴더에서 세션 열기, 자기가 연 세션 닫기 (목록에서 PC 를 지우면 스스로 제거). 임의 명령 실행이나 자동 업데이트는 넣지 않는다
+- 도우미가 하는 일: 세션 목록 보고, 신뢰된 폴더에서 세션 열기, 자기가 연 세션 닫기, 대화 중계 (목록에서 PC 를 지우면 스스로 제거).
+  도우미가 ysadmin 의 명령을 직접 실행하는 기능이나 자동 업데이트는 넣지 않는다
+- **대화**(이 화면에서 입출력, `lib/claude-chats.js` · `public/js/claude-chat.js`): 도우미가 `chat` 명령을 받으면 대화마다 중계 프로세스
+  (`claude-agent.ps1 -Chat <id>`)를 띄우고, 그 프로세스가 `claude -p --input-format stream-json --output-format stream-json
+  --include-partial-messages --permission-prompt-tool stdio` 의 출력 줄을 `/api/claude-agent/chat/<id>/out` 으로 올리고 입력 줄을 `/in`(long-poll)으로 받는다
+  - 서버는 출력 줄을 화면용 이벤트(user/text/tool/result/ask/asked/done/error/end)로 줄여 `data/claude-chats/<id>.jsonl` 에 쌓고 브라우저에 SSE 로 보낸다.
+    글자가 흘러나오는 `delta` 와 `status` 는 보관하지 않는다 (번호 `n` 이 없는 이벤트)
+  - 권한 확인은 `control_request(can_use_tool)` 로 나오고 화면의 허용/거부가 `control_response` 로 들어간다. 허용할 때 원래 입력을 `updatedInput` 으로
+    돌려줘야 해서 파일에 `pend` 줄로 따로 남긴다. `AskUserQuestion` 은 화면이 없어 꺼 둔다
+  - 서버가 재시작해도 중계는 살아 있다: 첫 `out` 의 `from` 을 그대로 믿고(`resync`) 이어 받는다. PC 가 꺼지면 중계도 끝나므로 대화는 이어지지 않는다
+  - 대화 세션은 Remote Control 세션이 아니라 claude.ai 목록에 안 보인다. "새 세션"의 "여는 곳"에서 둘 중 고른다
+  - 화면까지 확인하려면 임시 폴더를 cwd 로 서버를 띄우고(`PORT=...`, data 가 cwd 기준) 가짜 poll + 실제 중계 프로세스로 돌린다 — 이 PC 의 도우미는 운영 서버에 붙어 있어 로컬 서버로는 안 온다
 - 세션 목록은 `~/.claude/sessions/<pid>.json` 의 `bridgeSessionId` → `https://claude.ai/code/<bridgeSessionId>`.
   강제 종료된 세션은 파일이 남으므로 프로세스가 살아 있는지도 본다. claude.ai 에서 바꾼 이름은 PC 에 남지 않아 별칭(`aliases`)을 따로 둔다
 - 새 세션은 숨긴 콘솔에서 `claude --remote-control "<이름>" --name "<이름>"`. `claude remote-control`(서버 모드)은 폴더마다 하나만 뜨고
   이전 세션에 다시 붙으려 하므로 쓰지 않는다. 폴더는 `~/.claude.json` 에서 신뢰한 것만
-- `claude-agent.ps1` 은 **ASCII 만** 쓴다 (PowerShell 5.1 이 BOM 없는 파일을 cp949 로 읽음). 고치면 `$AgentVersion` 과 `AGENT_VERSION` 을 같이 올린다
+- `claude-agent.ps1` 은 **ASCII 만** 쓴다 (PowerShell 5.1 이 BOM 없는 파일을 cp949 로 읽음). 고치면 `$AgentVersion` 과 `AGENT_VERSION` 을 같이 올린다. 자동 업데이트가 없으므로 올린 뒤에는 PC 마다 설치 파일을 다시 실행해야 한다 (대화는 2 이상)
 - PC 쪽 설치 위치: `%LOCALAPPDATA%\ysadmin-claude-agent` (`agent.log`), 자동 시작: `HKCU\...\Run\YsadminClaudeAgent`. 제거: 그 폴더의 스크립트를 `-Uninstall` 로 실행
 - `data/claude-hosts.json`(토큰)·`data/claude-installers.json`(설치 코드)에는 sha256 만 저장. 환경변수 `PUBLIC_URL`(기본 `https://admin.dodsas.duckdns.org`)이 설치 파일이 접속할 주소가 된다

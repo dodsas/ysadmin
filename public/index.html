@@ -303,7 +303,7 @@
           <div>
             <h2>Claude 세션</h2>
             <p class="panel-desc">
-              원격지 PC에서 Claude Code 세션을 열고, 열려 있는 세션으로 바로 이동합니다.
+              원격지 PC의 Claude Code 와 이 화면에서 바로 대화하거나, 열려 있는 세션으로 이동합니다.
               PC에서 설치 파일을 한 번 실행하면 목록에 나타나고, 껐다 켜도 자동으로 다시 연결됩니다.
             </p>
           </div>
@@ -647,7 +647,7 @@
           <p class="dialog-hint">회사 백신·EDR이 내려받은 <code>.cmd</code> 를 "미확인 파일"로 격리할 수 있습니다. 그럴 때는 <b>그 PC에서 PowerShell 을 열고</b> 아래 한 줄을 붙여넣어 실행하세요. 설치 파일이 하던 일과 똑같습니다(관리자 권한 불필요). 링크가 유효한 동안에만 됩니다.</p>
           <code id="claude-manual-cmd" class="claude-install-link claude-manual-cmd"></code>
           <button id="claude-manual-copy" class="btn btn-ghost" type="button">명령 복사</button>
-          <p class="dialog-hint">동작까지 막히면(숨은 자동 시작·외부 접속) 보안 담당자가 <code>%LOCALAPPDATA%\ysadmin-claude-agent</code> 폴더를 예외 처리해야 합니다. 도우미가 하는 일은 셋뿐입니다: 세션 목록 보고 · 신뢰된 폴더에서 세션 열기 · 자기가 연 세션 닫기. 임의 명령 실행이나 자동 업데이트는 없습니다.</p>
+          <p class="dialog-hint">동작까지 막히면(숨은 자동 시작·외부 접속) 보안 담당자가 <code>%LOCALAPPDATA%\ysadmin-claude-agent</code> 폴더를 예외 처리해야 합니다. 도우미가 하는 일: 세션 목록 보고 · 신뢰된 폴더에서 세션 열기 · 자기가 연 세션 닫기 · 이 화면과 Claude Code 사이의 대화 중계(입력한 글을 Claude 에 전하고 출력을 돌려줌 — 파일 수정·명령 실행은 Claude Code 의 권한 확인을 이 화면에서 승인해야 진행). 도우미가 ysadmin 의 명령을 직접 실행하지는 않으며 자동 업데이트도 없습니다.</p>
 
           <details class="claude-manual-api">
             <summary>직접 호출 (REST API)</summary>
@@ -655,7 +655,9 @@
             <ul class="claude-api-list">
               <li><code>GET&nbsp; /claude-agent.ps1</code><br><span>도우미 스크립트(정적). 위 명령이 이 파일을 받아 <code>-Install</code> 로 실행합니다.</span></li>
               <li><code>POST /api/claude-agent/enroll</code><br><span>본문 <code>{ code, hostname, machineId }</code> → <code>{ token, message }</code>. <code>machineId</code> = <code>sha256("ysadmin|&lt;HKLM\…\Cryptography MachineGuid&gt;|&lt;DOMAIN\user&gt;")</code> 를 소문자로. 토큰은 발급 직후 1회만 돌려줍니다.</span></li>
-              <li><code>POST /api/claude-agent/poll</code><br><span>헤더 <code>Authorization: Bearer &lt;token&gt;</code>. long-poll 로 상태를 보고하고 명령(open/close/uninstall)을 받습니다. 밖으로 나가는 접속만 하며 PC에 포트를 열지 않습니다.</span></li>
+              <li><code>POST /api/claude-agent/poll</code><br><span>헤더 <code>Authorization: Bearer &lt;token&gt;</code>. long-poll 로 상태를 보고하고 명령(open/close/chat/uninstall)을 받습니다. 밖으로 나가는 접속만 하며 PC에 포트를 열지 않습니다.</span></li>
+              <li><code>POST /api/claude-agent/chat/&lt;id&gt;/out?from=N</code><br><span>대화 중계(같은 Bearer 토큰). Claude Code 의 출력 줄(NDJSON)을 올리고 <code>{ next }</code> 를 받습니다.</span></li>
+              <li><code>POST /api/claude-agent/chat/&lt;id&gt;/in</code><br><span>대화 중계. 본문 <code>{ after }</code>, long-poll 로 <code>{ stdin: [{ n, line }], close }</code> — Claude Code 에 넣을 입력 줄을 받습니다.</span></li>
             </ul>
           </details>
         </details>
@@ -678,6 +680,13 @@
             <span>작업 폴더</span>
             <select name="folder"></select>
           </label>
+          <label>
+            <span>여는 곳</span>
+            <select name="where">
+              <option value="chat">이 화면에서 대화</option>
+              <option value="remote">claude.ai (Remote Control)</option>
+            </select>
+          </label>
           <p class="dialog-hint" data-no-folder>열 수 있는 폴더가 없습니다. PC에서 작업할 폴더에 들어가 claude 를 한 번 실행하고 폴더를 신뢰하면 여기에 나옵니다.</p>
         </div>
         <div class="claude-step" data-step-done hidden>
@@ -688,6 +697,25 @@
           <button type="button" data-dialog-cancel>취소</button>
           <button type="submit" class="btn btn-primary">열기</button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="claude-chat-dialog" class="claude-chat">
+      <header class="claude-chat-head">
+        <button class="claude-icon-btn" data-chat-back type="button" title="목록으로" aria-label="목록으로">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <div class="claude-chat-title">
+          <div class="claude-chat-name" data-chat-name></div>
+          <div class="claude-chat-meta" data-chat-meta></div>
+        </div>
+        <button class="btn btn-ghost" data-chat-end type="button">종료</button>
+      </header>
+      <div class="claude-chat-log" data-chat-log></div>
+      <form class="claude-chat-form" data-chat-form>
+        <textarea name="text" rows="1" placeholder="메시지 입력" autocomplete="off"></textarea>
+        <button class="btn btn-ghost" data-chat-stop type="button" hidden>중단</button>
+        <button class="btn btn-primary" type="submit">보내기</button>
       </form>
     </dialog>
 

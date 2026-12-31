@@ -2118,6 +2118,263 @@ a.target-label:hover {
   text-align: center;
   text-decoration: none;
 }
+/* ── Claude 대화 화면 (전체 화면 dialog) ── */
+.claude-chat {
+  position: fixed;
+  top: var(--chat-top, 0px);
+  left: 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: var(--chat-h, 100dvh);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.claude-chat[open] {
+  display: flex;
+  flex-direction: column;
+}
+.claude-chat-head,
+.claude-chat-form,
+.claude-chat-log > * {
+  width: 100%;
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.claude-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: calc(8px + env(safe-area-inset-top));
+  padding-bottom: 8px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.claude-chat-title {
+  flex: 1;
+  min-width: 0;
+}
+.claude-chat-name,
+.claude-chat-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claude-chat-name {
+  font-weight: 600;
+}
+.claude-chat-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.claude-chat[data-status='busy'] .claude-chat-meta {
+  color: var(--primary);
+}
+.claude-chat[data-status='waiting'] .claude-chat-meta {
+  color: var(--warn);
+}
+.claude-chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  padding-left: 12px;
+  padding-right: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.claude-chat-log > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.chat-msg {
+  overflow-wrap: anywhere;
+}
+.chat-user {
+  width: auto;
+  max-width: min(85%, 640px);
+  margin-right: max(0px, calc((100% - 860px) / 2));
+  align-self: flex-end;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  white-space: pre-wrap;
+}
+.chat-text p,
+.chat-text ul,
+.chat-text ol,
+.chat-text h4,
+.chat-text pre {
+  margin: 0 0 8px;
+}
+.chat-text ul,
+.chat-text ol {
+  padding-left: 22px;
+}
+.chat-text h4 {
+  font-size: 15px;
+}
+.chat-text code,
+.chat-tool pre,
+.chat-ask pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+.chat-text :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.chat-text pre,
+.chat-tool pre,
+.chat-ask pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-text a {
+  color: var(--primary);
+}
+.chat-live {
+  opacity: 0.85;
+}
+.chat-tool {
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat-tool.chat-sub {
+  padding-left: 16px;
+}
+.chat-tool summary {
+  display: flex;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.chat-tool summary::-webkit-details-marker {
+  display: none;
+}
+.chat-tool summary::before {
+  content: '⏺';
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.chat-tool[data-state='ok'] summary::before {
+  color: var(--ok);
+}
+.chat-tool[data-state='error'] summary::before {
+  color: var(--danger);
+}
+.chat-tool summary b {
+  flex-shrink: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.chat-tool summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-tool pre {
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+}
+.chat-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.chat-ask[data-state] {
+  border-color: var(--border);
+}
+.chat-ask-title {
+  font-weight: 600;
+}
+.chat-ask-summary {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+.chat-ask details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat-ask pre {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+}
+.chat-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat-note {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-error {
+  color: var(--danger);
+}
+.claude-chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  padding-left: 12px;
+  padding-right: 12px;
+  border-top: 1px solid var(--border);
+}
+.claude-chat-form textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  resize: none;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* iOS 는 16px 미만 입력칸에 초점이 가면 화면을 확대한다 */
+  line-height: 1.4;
+}
+.claude-chat-form textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+.claude-chat-form .btn {
+  flex-shrink: 0;
+}
+
 .claude-step[hidden],
 .dialog-actions [hidden],
 .dialog-hint[hidden] {

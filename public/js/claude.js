@@ -1,5 +1,6 @@
 // Claude 탭 — PC 별 Claude Code 세션 목록, 새 세션 열기, 도우미 설치 안내
 import { $, api, formatDateTime } from './util.js';
+import { openChat, setupChat } from './claude-chat.js';
 
 const ctx = { box: null, hosts: [], lastKey: '' };
 const FOLDER_KEY = 'claude.folder.';
@@ -11,6 +12,7 @@ export function setClaudeContainer(el) {
 const sessionUrl = (id) => `https://claude.ai/code/${encodeURIComponent(id)}`;
 const baseName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 const STATUS = { busy: '작업 중', waiting: '답변 기다림', idle: '대기 중' };
+const CHAT_STATUS = { starting: '시작 중', busy: '작업 중', waiting: '승인 기다림', idle: '대기 중', ended: '종료됨' };
 
 function ago(ms) {
   if (!ms) return '';
@@ -41,6 +43,25 @@ function sessionRow(host, s) {
   return row;
 }
 
+// 이 화면에서 여는 대화. 누르면 claude.ai 가 아니라 대화 화면이 뜬다.
+function chatRow(host, c) {
+  const row = $('#claude-session-row').content.firstElementChild.cloneNode(true);
+  const link = $('a', row);
+  link.href = '#';
+  link.removeAttribute('target');
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    openChat(host, c);
+  });
+  row.dataset.status = c.connected ? c.status : 'ended';
+  $('[data-name]', row).textContent = c.name;
+  $('[data-meta]', row).textContent = ['대화', c.connected ? CHAT_STATUS[c.status] : 'PC 연결 끊김', baseName(c.folder), c.status === 'busy' ? '' : ago(c.updatedAt)]
+    .filter(Boolean)
+    .join(' · ');
+  $('[data-action="session"]', row).remove(); // 종료는 대화 화면 안에서
+  return row;
+}
+
 function hostCard(host) {
   const node = $('#claude-host-row').content.firstElementChild.cloneNode(true);
   node.dataset.online = String(host.online);
@@ -53,8 +74,9 @@ function hostCard(host) {
   main.addEventListener('click', () => openNewDialog(host));
 
   const list = $('[data-sessions]', node);
-  if (host.sessions.length) {
-    list.append(...host.sessions.map((s) => sessionRow(host, s)));
+  const chats = host.chats || [];
+  if (host.sessions.length || chats.length) {
+    list.append(...chats.map((c) => chatRow(host, c)), ...host.sessions.map((s) => sessionRow(host, s)));
   } else {
     const p = document.createElement('p');
     p.className = 'claude-none';
@@ -201,7 +223,7 @@ function setNewStep(step) {
   $('[type="submit"]', form).disabled = step === 'busy';
   $('[type="submit"]', form).textContent = step === 'busy' ? '여는 중…' : '열기';
   $('[data-dialog-cancel]', form).textContent = step === 'form' ? '취소' : '닫기';
-  form.elements.name.disabled = form.folder.disabled = step === 'busy';
+  form.elements.name.disabled = form.folder.disabled = form.where.disabled = step === 'busy';
 }
 
 function defaultName(folder) {
@@ -216,6 +238,16 @@ async function submitNew(e) {
   const name = form.elements.name.value.trim() || defaultName(folder);
   localStorage.setItem(FOLDER_KEY + host.id, folder);
   setNewStep('busy');
+  if (form.where.value === 'chat') {
+    let chat = null;
+    const made = await attempt(async () => {
+      ({ chat } = await send(`/api/claude/hosts/${host.id}/chats`, 'POST', { name, folder }));
+    });
+    if (newHost !== host || form.dataset.step !== 'busy') return;
+    if (!made) return setNewStep('form');
+    $('#claude-new-dialog').close();
+    return openChat(host, chat);
+  }
   let session = null;
   const ok = await attempt(async () => {
     ({ session } = await send(`/api/claude/hosts/${host.id}/sessions`, 'POST', { name, folder }));
@@ -245,6 +277,7 @@ export function setupClaudeDialogs() {
     const dlg = $(`#claude-${id}-dialog`);
     $('[data-dialog-cancel]', dlg).addEventListener('click', () => dlg.close());
   }
+  setupChat(() => refreshClaude().catch(() => {}));
   $('#add-claude-host-btn').addEventListener('click', openInstallDialog);
   $('#claude-install-copy').addEventListener('click', (e) => copyEl(e.currentTarget, $('#claude-install-link'), '링크 복사'));
   $('#claude-manual-copy').addEventListener('click', (e) => copyEl(e.currentTarget, $('#claude-manual-cmd'), '명령 복사'));

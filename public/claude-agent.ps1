@@ -2,20 +2,23 @@
 # Reports the open Claude Code Remote Control sessions of this PC to ysadmin and
 # opens / closes sessions on request. It connects out only; no port is opened.
 # It starts at every Windows logon of this user (HKCU Run) and reconnects by itself.
-# It can do nothing else (except remove itself when the PC is deleted in ysadmin): "open" works only in folders already trusted in Claude Code,
-# "close" works only on sessions this agent opened.
+# "open" and "chat" work only in folders already trusted in Claude Code, "close" works only on sessions this agent opened.
+# "chat" starts Claude Code in stream mode and relays the conversation: what is typed in ysadmin goes to Claude,
+# what Claude prints goes to ysadmin. Tool use still needs the approval Claude Code asks for (answered in ysadmin).
+# The agent itself runs no commands from ysadmin, and it removes itself when the PC is deleted in ysadmin.
 # Keep this file ASCII: PowerShell 5.1 reads files without a BOM in the system code page.
 #   install   : -Install -Server https://... -Code yse_...   (done by the downloaded setup file)
 #   uninstall : -Uninstall
-param([switch]$Install, [switch]$Uninstall, [switch]$Run, [switch]$NoAutostart, [string]$Server, [string]$Code,
+#   -Chat <id> : relay of one conversation (started by the agent itself)
+param([switch]$Install, [switch]$Uninstall, [switch]$Run, [switch]$NoAutostart, [string]$Server, [string]$Code, [string]$Chat,
       [string]$Dir = (Join-Path $env:LOCALAPPDATA 'ysadmin-claude-agent'))
 
-$AgentVersion = 1
+$AgentVersion = 2
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $RunName = 'YsadminClaudeAgent'
-if ($Run) { $Dir = $PSScriptRoot }   # keeps the autostart entry short (Windows allows 260 characters)
+if ($Run -or $Chat) { $Dir = $PSScriptRoot }   # keeps the autostart entry short (Windows allows 260 characters)
 $Script = Join-Path $Dir 'claude-agent.ps1'
 $ConfigFile = Join-Path $Dir 'config.json'
 $PidFile = Join-Path $Dir 'agent.pid'
@@ -162,6 +165,149 @@ function Close-Session($Cmd) {
     throw 'This session was not opened from ysadmin, or is already closed.'
 }
 
+function Get-Secret($Config) {
+    return (New-Object Management.Automation.PSCredential('x', (ConvertTo-SecureString $Config.token))).GetNetworkCredential().Password
+}
+
+# Conversations run in their own hidden process each, so that the agent keeps answering ysadmin meanwhile.
+function Start-Chat($Cmd) {
+    if ([string]$Cmd.chatId -notmatch '^[0-9a-f]{16}$') { throw 'Bad chat id.' }
+    if (-not (Find-Claude)) { throw 'claude was not found on this PC.' }
+    $folder = @(Get-TrustedFolders) | Where-Object { $_ -eq $Cmd.folder } | Select-Object -First 1
+    if (-not $folder) { throw 'This folder is not trusted in Claude Code.' }
+    $file = Join-Path $Dir "chat-$($Cmd.chatId).json"
+    [IO.File]::WriteAllText($file, (ConvertTo-Json @{ name = [string]$Cmd.name; folder = $folder } -Compress), $Utf8)
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" -Chat $($Cmd.chatId)" -WindowStyle Hidden
+}
+
+function Stop-Relays {
+    $ErrorActionPreference = 'Continue'
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue)) {
+        if ($p.ProcessId -ne $PID -and $p.CommandLine -like '*claude-agent.ps1*' -and $p.CommandLine -like '* -Chat *') {
+            & taskkill.exe /PID $p.ProcessId /T /F 2>&1 | Out-Null
+        }
+    }
+}
+
+function Read-Reply($Task) {
+    if ($Task.IsFaulted -or $Task.IsCanceled) { return @{ code = 0 } }
+    try {
+        $resp = $Task.Result
+        $code = [int]$resp.StatusCode
+        $body = $null
+        if ($code -eq 200) { $body = $resp.Content.ReadAsStringAsync().Result | ConvertFrom-Json }
+        return @{ code = $code; body = $body }
+    } catch { return @{ code = 0 } }
+}
+
+# One conversation: Claude Code in stream mode. Its output lines go up to ysadmin, input lines come down.
+function Start-Relay([string]$Id) {
+    if ($Id -notmatch '^[0-9a-f]{16}$') { throw 'Bad chat id.' }
+    $file = Join-Path $Dir "chat-$Id.json"
+    $info = [IO.File]::ReadAllText($file, $Utf8) | ConvertFrom-Json
+    $config = [IO.File]::ReadAllText($ConfigFile, $Utf8) | ConvertFrom-Json
+    $secret = Get-Secret $config
+    $claude = Find-Claude
+    if (-not $claude) { throw 'claude was not found on this PC.' }
+    Add-Type -AssemblyName System.Net.Http
+
+    # Permission questions come out as lines too (--permission-prompt-tool stdio) and are answered in ysadmin.
+    $cli = '-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --permission-prompt-tool stdio --disallowedTools AskUserQuestion'
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    if ($claude -like '*.exe') { $psi.FileName = $claude; $psi.Arguments = $cli }
+    else { $psi.FileName = $env:ComSpec; $psi.Arguments = "/d /s /c `"`"$claude`" $cli`"" }   # .cmd shim
+    $psi.WorkingDirectory = [string]$info.folder
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = $Utf8; $psi.StandardErrorEncoding = $Utf8
+    $proc = [Diagnostics.Process]::Start($psi)
+    Write-Log "chat $Id started pid=$($proc.Id)"
+
+    $http = New-Object Net.Http.HttpClient
+    $http.Timeout = [TimeSpan]::FromSeconds(60)
+    $http.DefaultRequestHeaders.Authorization = New-Object Net.Http.Headers.AuthenticationHeaderValue('Bearer', $secret)
+    $base = "$($config.server)/api/claude-agent/chat/$Id"
+    $lines = New-Object 'System.Collections.Generic.List[string]'   # not yet confirmed by ysadmin
+    $acked = 0; $after = ''; $outTask = $null; $inTask = $null
+    $outAt = [datetime]::MinValue; $inAt = [datetime]::MinValue
+    $readOut = $proc.StandardOutput.ReadLineAsync(); $readErr = $proc.StandardError.ReadLineAsync()
+    $exitAt = $null; $stop = $false
+    try {
+        while (-not $stop) {
+            $busy = $false
+            for ($i = 0; $i -lt 200 -and $readOut -and $readOut.IsCompleted; $i++) {
+                $l = $null
+                if (-not $readOut.IsFaulted) { $l = $readOut.Result }
+                if ($null -eq $l) { $readOut = $null; break }
+                if ($l.Length -gt 1000000) { $l = '{"type":"relay","event":"oversize"}' }
+                if ($l) { $lines.Add($l) }
+                $readOut = $proc.StandardOutput.ReadLineAsync(); $busy = $true
+            }
+            for ($i = 0; $i -lt 50 -and $readErr -and $readErr.IsCompleted; $i++) {
+                $l = $null
+                if (-not $readErr.IsFaulted) { $l = $readErr.Result }
+                if ($null -eq $l) { $readErr = $null; break }
+                if ($l.Trim()) {
+                    if ($l.Length -gt 4000) { $l = $l.Substring(0, 4000) }
+                    $lines.Add('{"type":"stderr","text":' + (ConvertTo-Json ([string]$l) -Compress) + '}')
+                }
+                $readErr = $proc.StandardError.ReadLineAsync(); $busy = $true
+            }
+            if (-not $exitAt -and -not $readOut -and $proc.HasExited) {
+                $lines.Add('{"type":"relay","event":"exit","code":' + [int]$proc.ExitCode + '}')
+                $exitAt = Get-Date
+            }
+
+            $now = Get-Date
+            if (-not $outTask -and $lines.Count -gt 0 -and $now -ge $outAt) {
+                $n = 0; $size = 0
+                while ($n -lt $lines.Count -and $n -lt 500 -and $size -lt 900000) { $size += $lines[$n].Length; $n++ }
+                $body = [string]::Join("`n", $lines.GetRange(0, $n).ToArray())
+                $outTask = $http.PostAsync("$base/out?from=$acked", (New-Object Net.Http.StringContent($body, $Utf8, 'application/x-ndjson')))
+            }
+            if ($outTask -and $outTask.IsCompleted) {
+                $r = Read-Reply $outTask; $outTask = $null; $busy = $true
+                if ($r.code -eq 200) {
+                    $next = [int]$r.body.next
+                    $lines.RemoveRange(0, [Math]::Max(0, [Math]::Min($lines.Count, $next - $acked)))
+                    $acked = $next
+                    if ($r.body.close) { $stop = $true }
+                } elseif ($r.code -eq 401) { $stop = $true }
+                else { $outAt = $now.AddSeconds(3) }
+            }
+
+            if (-not $inTask -and -not $exitAt -and $now -ge $inAt) {
+                $json = ConvertTo-Json @{ after = $after; name = [string]$info.name; folder = [string]$info.folder } -Compress
+                $inTask = $http.PostAsync("$base/in", (New-Object Net.Http.StringContent($json, $Utf8, 'application/json')))
+            }
+            if ($inTask -and $inTask.IsCompleted) {
+                $r = Read-Reply $inTask; $inTask = $null; $busy = $true
+                if ($r.code -eq 200) {
+                    foreach ($x in @($r.body.stdin)) {
+                        if (-not $x) { continue }
+                        if (-not $proc.HasExited) {
+                            $b = $Utf8.GetBytes([string]$x.line + "`n")
+                            $proc.StandardInput.BaseStream.Write($b, 0, $b.Length)
+                            $proc.StandardInput.BaseStream.Flush()
+                        }
+                        $after = [string]$x.n
+                    }
+                    if ($r.body.close) { $stop = $true }
+                } elseif ($r.code -eq 401) { $stop = $true }
+                else { $inAt = $now.AddSeconds(5) }
+            }
+
+            # Claude ended by itself: leave once ysadmin has everything (or after 10 minutes of trying).
+            if ($exitAt -and -not $outTask -and ($lines.Count -eq 0 -or $now -gt $exitAt.AddMinutes(10))) { $stop = $true }
+            if (-not $busy) { Start-Sleep -Milliseconds 40 }
+        }
+    } finally {
+        if (-not $proc.HasExited) { $ErrorActionPreference = 'Continue'; & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null }
+        Remove-Item $file -Force -ErrorAction SilentlyContinue
+        Write-Log "chat $Id ended"
+    }
+}
+
 function Invoke-Poll($Config, [string]$Secret, $Body) {
     $bytes = $Utf8.GetBytes((ConvertTo-Json $Body -Depth 6 -Compress))
     return Invoke-RestMethod -Method Post -Uri "$($Config.server)/api/claude-agent/poll" -Headers @{ Authorization = "Bearer $Secret" } `
@@ -177,6 +323,7 @@ function Get-MachineId {
 
 function Remove-Agent {
     if ((Get-ItemProperty $RunKey -Name $RunName -ErrorAction SilentlyContinue).$RunName -like "*$Dir*") { Remove-ItemProperty $RunKey -Name $RunName }
+    Remove-Item (Join-Path $Dir 'chat-*.json') -Force -ErrorAction SilentlyContinue
     foreach ($f in $PidFile, $ConfigFile, $OpenedFile, $LogFile, "$LogFile.old", $Script) { Remove-Item $f -Force -ErrorAction SilentlyContinue }
     if ((Test-Path $Dir) -and -not (Get-ChildItem $Dir -Force)) { Remove-Item $Dir -Force -ErrorAction SilentlyContinue }
 }
@@ -184,7 +331,7 @@ function Remove-Agent {
 function Start-Loop {
     [IO.File]::WriteAllText($PidFile, "$PID")
     $config = [IO.File]::ReadAllText($ConfigFile, $Utf8) | ConvertFrom-Json
-    $secret = (New-Object Management.Automation.PSCredential('x', (ConvertTo-SecureString $config.token))).GetNetworkCredential().Password
+    $secret = Get-Secret $config
     $claude = Find-Claude
     $version = ''
     if ($claude) { try { $version = [string](& $claude --version 2>$null | Select-Object -First 1) } catch {} }
@@ -213,7 +360,8 @@ function Start-Loop {
                 $r = @{ id = $cmd.id; ok = $true }
                 if ($cmd.type -eq 'open') { $r.sessionId = Open-Session $cmd }
                 elseif ($cmd.type -eq 'close') { Close-Session $cmd }
-                elseif ($cmd.type -eq 'uninstall') { Remove-Agent; exit }
+                elseif ($cmd.type -eq 'chat') { Start-Chat $cmd }
+                elseif ($cmd.type -eq 'uninstall') { Stop-Relays; Remove-Agent; exit }
                 else { throw "Unknown command: $($cmd.type)" }
             } catch { $r = @{ id = $cmd.id; ok = $false; error = $_.Exception.Message } }
             Write-Log "$($cmd.type) ok=$($r.ok) $($r.sessionId)$($r.error)"
@@ -224,6 +372,7 @@ function Start-Loop {
 
 if ($Uninstall) {
     Stop-Agent
+    Stop-Relays
     Remove-Agent
     Write-Host 'Removed. Sessions that are still open keep running until you close them.'
 } elseif ($Install) {
@@ -240,6 +389,7 @@ if ($Uninstall) {
     }
     New-Item -ItemType Directory -Force $Dir | Out-Null
     Stop-Agent
+    Stop-Relays   # their token is no longer valid
     if ($PSCommandPath -ne $Script) { Copy-Item -LiteralPath $PSCommandPath $Script -Force }
     # The token is encrypted for this Windows user (DPAPI).
     $enc = ConvertTo-SecureString $reply.token -AsPlainText -Force | ConvertFrom-SecureString
@@ -249,6 +399,8 @@ if ($Uninstall) {
     Start-Process powershell.exe -ArgumentList $arg -WindowStyle Hidden
     if (-not (Find-Claude)) { Write-Warning 'Claude Code was not found. Install it and log in, then this PC can open sessions.' }
     Write-Host $reply.message -ForegroundColor Green
+} elseif ($Chat) {
+    try { Start-Relay $Chat } catch { Write-Log "chat $Chat failed: $($_.Exception.Message)" }
 } elseif ($Run) {
     $created = $false
     $mutex = New-Object Threading.Mutex($true, 'Local\YsadminClaudeAgent', [ref]$created)
