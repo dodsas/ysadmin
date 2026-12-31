@@ -63,7 +63,8 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
     돌려줘야 해서 파일에 `pend` 줄로 따로 남긴다. `AskUserQuestion` 은 화면이 없어 꺼 둔다
   - 서버가 재시작해도 중계는 살아 있다: 첫 `out` 의 `from` 을 그대로 믿고(`resync`) 이어 받는다. PC 가 꺼지면 중계도 끝나므로 대화는 이어지지 않는다
   - 모델·자동 모드는 `control_request`(`set_model` / `set_permission_mode`)로 넣고 `control_response` 가 오면 `cfg` 이벤트(번호 없음, 파일에는 `cfg` 줄)로 화면에 알린다.
-    고를 수 있는 모델 목록은 대화를 열 때 첫 입력으로 넣는 `initialize` 의 답에서 받는다 (그 전에 열린 대화는 화면의 기본 목록)
+    고를 수 있는 모델 목록은 대화를 열 때 첫 입력으로 넣는 `initialize` 의 답에서 받는다 (목록이 없는 대화는 화면을 열 때 다시 묻는다).
+    새 대화는 이어서 `set_permission_mode auto` 도 넣어 자동 모드로 시작한다
   - 붙여 넣은 그림은 화면이 줄여서(JPEG, 긴 변 1568px) 보낸다. 도우미(PowerShell 5.1 `ConvertFrom-Json`)가 2MB 넘는 응답을 못 읽어서
     한 메시지의 그림 합계와 `/in` 한 번에 내려 주는 양을 묶어 둔다 (`MAX_IMAGE_CHARS`, `MAX_IN_CHARS`). 파일에는 미리보기만 남는다
   - 대화 세션은 Remote Control 세션이 아니라 claude.ai 목록에 안 보인다. "새 세션"의 "여는 곳"에서 둘 중 고른다
