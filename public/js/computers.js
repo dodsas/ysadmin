@@ -39,38 +39,48 @@ function createComputerNode(id) {
   return node;
 }
 
+async function wakeComputer(computer) {
+  try {
+    await api(`/api/computers/${computer.id}/wake`, { method: 'POST' });
+    await refreshComputers();
+    pollComputerStatus(computer.id, WAKE_WINDOW_MS, WAKE_POLL_INTERVAL_MS);
+  } catch (err) {
+    alert(err.message);
+    await refreshComputers();
+  }
+}
+
+async function shutdownComputer(computer) {
+  if (!confirm(`${computer.label} 을(를) 끕니다.\n\n계속하시겠습니까?`)) return;
+  activeShutdowns.add(computer.id);
+  await refreshComputers();
+  try {
+    await api(`/api/computers/${computer.id}/shutdown`, { method: 'POST' });
+    pollShutdownStatus(computer.id, SHUTDOWN_WINDOW_MS, WAKE_POLL_INTERVAL_MS);
+  } catch (err) {
+    alert(err.message);
+    activeShutdowns.delete(computer.id);
+    await refreshComputers();
+  }
+}
+
 function bindComputerHandlers(node) {
   // 핸들러는 항상 node._computer 의 최신 값을 읽는다. 클로저로 잡아두면
   // diff 갱신 후 stale 한 라벨/상태로 동작할 수 있음.
   const toggleBtn = $('[data-action="toggle"]', node);
   const statusBtn = $('[data-action="status"]', node);
 
-  toggleBtn.addEventListener('click', async (e) => {
+  toggleBtn.addEventListener('click', () => {
     const computer = node._computer;
     if (!computer) return;
-    const mode = e.currentTarget.dataset.mode;
-    if (mode === 'wake') {
-      try {
-        await api(`/api/computers/${computer.id}/wake`, { method: 'POST' });
-        await refreshComputers();
-        pollComputerStatus(computer.id, WAKE_WINDOW_MS, WAKE_POLL_INTERVAL_MS);
-      } catch (err) {
-        alert(err.message);
-        await refreshComputers();
-      }
-    } else if (mode === 'shutdown') {
-      if (!confirm(`${computer.label} 을(를) 끕니다.\n\n계속하시겠습니까?`)) return;
-      activeShutdowns.add(computer.id);
-      await refreshComputers();
-      try {
-        await api(`/api/computers/${computer.id}/shutdown`, { method: 'POST' });
-        pollShutdownStatus(computer.id, SHUTDOWN_WINDOW_MS, WAKE_POLL_INTERVAL_MS);
-      } catch (err) {
-        alert(err.message);
-        activeShutdowns.delete(computer.id);
-        await refreshComputers();
-      }
-    }
+    if (toggleBtn.dataset.mode === 'wake') wakeComputer(computer);
+    else if (toggleBtn.dataset.mode === 'shutdown') shutdownComputer(computer);
+  });
+  $('[data-action="on"]', node).addEventListener('click', () => {
+    if (node._computer) wakeComputer(node._computer);
+  });
+  $('[data-action="off"]', node).addEventListener('click', () => {
+    if (node._computer) shutdownComputer(node._computer);
   });
 
   $('[data-action="settings"]', node).addEventListener('click', () => {
@@ -160,6 +170,29 @@ function updateComputerNode(node, computer) {
   toggleBtn.classList.toggle('btn-warn', cls === 'btn-warn');
   if (statusBtn.disabled !== statusDisabled) statusBtn.disabled = statusDisabled;
   statusBtn.classList.toggle('is-busy', checking);
+
+  // 모바일 ON/OFF 버튼: 불이 들어온 쪽이 현재 상태, 누를 수 있는 조건은 toggle 과 같다.
+  const isUp = lastStatus === 'up';
+  updatePowerButton($('[data-action="on"]', node), {
+    text: waking ? '켜는 중' : 'ON',
+    lit: isUp && !shuttingDown,
+    busy: waking,
+    enabled: mode === 'wake',
+  });
+  updatePowerButton($('[data-action="off"]', node), {
+    text: shuttingDown ? '끄는 중' : 'OFF',
+    lit: lastStatus === 'down' && !waking && !shuttingDown,
+    busy: shuttingDown,
+    enabled: mode === 'shutdown',
+  });
+}
+
+function updatePowerButton(btn, { text, lit, busy, enabled }) {
+  if (btn.textContent !== text) btn.textContent = text;
+  if (btn.disabled !== !enabled) btn.disabled = !enabled;
+  btn.classList.toggle('is-lit', lit);
+  btn.classList.toggle('is-busy', busy);
+  btn.setAttribute('aria-pressed', String(lit));
 }
 
 async function pollShutdownStatus(id, maxDurationMs, intervalMs) {
