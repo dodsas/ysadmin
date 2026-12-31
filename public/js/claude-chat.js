@@ -5,7 +5,18 @@ import { $, api } from './util.js';
 const STATUS = { starting: '시작 중', busy: '작업 중', waiting: '승인 기다림', idle: '대기 중', ended: '종료됨' };
 const baseName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 
-let cur = null; // { host, chat, es, live, tools, asks, status }
+// 도우미가 2MB 넘는 입력을 못 받아서, 그림은 보내기 전에 줄인다 (서버의 MAX_IMAGE_CHARS 안쪽으로).
+const MAX_IMAGES = 3;
+const IMAGE_CHARS = 440_000; // 한 장의 base64 길이
+const IMAGE_EDGE = 1568; // 긴 변(px) — Claude 가 보는 최대 크기
+const FALLBACK_MODELS = [
+  { value: 'default', label: '기본 모델' },
+  { value: 'opus', label: 'Opus' },
+  { value: 'sonnet', label: 'Sonnet' },
+  { value: 'haiku', label: 'Haiku' },
+];
+
+let cur = null; // { host, chat, es, live, tools, asks, status, cfg, images }
 let onChange = () => {};
 
 const dlg = () => $('#claude-chat-dialog');
@@ -87,9 +98,43 @@ function add(node) {
 }
 
 function dropLive() {
+  if (cur.typer) cancelAnimationFrame(cur.typer.raf);
+  cur.typer = null;
   cur.live?.remove();
   cur.live = null;
-  cur.liveText = '';
+}
+
+// 글자는 중계 주기에 맞춰 뭉텅이로 도착한다. 받은 만큼 바로 그리면 뚝뚝 끊겨 보이므로
+// 화면 주사율에 맞춰 조금씩 풀어 쓴다. 밀린 양이 많을수록 빨라져 뒤처지지 않는다.
+function typeInto(node) {
+  const t = { target: '', shown: 0, drawn: -1, final: false, raf: 0, last: 0 };
+  const frame = (now) => {
+    t.raf = 0;
+    const box = node.parentNode;
+    if (!box) return;
+    const dt = Math.min(Math.max(now - t.last, 0), 100);
+    t.last = now;
+    const left = t.target.length - t.shown;
+    const rate = Math.max(left / (t.final ? 150 : 300), t.final ? 0.2 : 0.04); // 글자/ms
+    t.shown = Math.min(t.target.length, t.shown + rate * dt);
+    let n = Math.floor(t.shown);
+    const code = t.target.charCodeAt(n - 1);
+    if (code >= 0xd800 && code <= 0xdbff && n < t.target.length) n += 1; // 이모지를 반으로 자르지 않는다
+    if (n !== t.drawn) {
+      const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      node.innerHTML = md(t.target.slice(0, n));
+      t.drawn = n;
+      if (stick) box.scrollTop = box.scrollHeight;
+    }
+    if (t.shown < t.target.length) t.raf = requestAnimationFrame(frame);
+    else if (t.final) node.classList.remove('chat-live');
+  };
+  t.run = () => {
+    if (t.raf) return;
+    t.last = performance.now();
+    t.raf = requestAnimationFrame(frame);
+  };
+  return t;
 }
 
 function showStatus({ status, connected }) {
@@ -104,29 +149,164 @@ function showStatus({ status, connected }) {
   const off = status === 'ended' || !connected;
   $('[data-chat-form] textarea', d).disabled = off;
   $('[data-chat-form] [type="submit"]', d).disabled = off;
+  $('[data-chat-model]', d).disabled = off;
+  $('[data-chat-auto]', d).disabled = off;
   $('[data-chat-form] textarea', d).placeholder = status === 'ended' ? '종료된 대화입니다' : connected ? '메시지 입력' : 'PC와 연결되기를 기다리는 중…';
   if (status !== 'busy') dropLive();
 }
+
+// 모델 선택과 자동 모드 버튼을 지금 설정대로.
+function showCfg(cfg) {
+  cur.cfg = cfg;
+  const d = dlg();
+  const select = $('[data-chat-model]', d);
+  const models = cfg.models?.length ? cfg.models.slice() : FALLBACK_MODELS.slice();
+  if (cfg.model && !models.some((m) => m.value === cfg.model)) models.push({ value: cfg.model, label: cfg.model });
+  select.replaceChildren(...models.map((m) => {
+    const opt = el('option', '', m.label);
+    opt.value = m.value;
+    return opt;
+  }));
+  if (!cfg.model) {
+    const none = el('option', '', '모델');
+    none.value = '';
+    none.hidden = true;
+    select.prepend(none);
+  }
+  select.value = cfg.model || '';
+  $('[data-chat-auto]', d).setAttribute('aria-pressed', String(cfg.mode === 'auto'));
+}
+
+// ── 그림 붙여넣기 ────────────────────────────────────────────
+function draw(source, edge, fill) {
+  const scale = Math.min(1, edge / Math.max(source.width, source.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (fill) {
+    ctx.fillStyle = '#fff'; // JPEG 에는 투명이 없다
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+// 파일 → { type, data(base64), thumb(data URL) }. 한도에 들 때까지 화질, 그다음 크기를 낮춘다.
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    let edge = IMAGE_EDGE;
+    let url = '';
+    for (let i = 0; i < 8; i += 1) {
+      const canvas = draw(bitmap, edge, true);
+      for (const q of [0.85, 0.7, 0.55]) {
+        url = canvas.toDataURL('image/jpeg', q);
+        if (url.length - 23 <= IMAGE_CHARS) break;
+      }
+      if (url.length - 23 <= IMAGE_CHARS) break;
+      edge = Math.round(edge * 0.8);
+    }
+    return { type: 'image/jpeg', data: url.slice(url.indexOf(',') + 1), thumb: draw(bitmap, 200, true).toDataURL('image/jpeg', 0.7) };
+  } finally {
+    bitmap.close?.();
+  }
+}
+
+function showImages() {
+  const box = $('[data-chat-attach]', dlg());
+  box.replaceChildren(...cur.images.map((item) => {
+    const node = el('div', 'chat-thumb');
+    if (!item.thumb) {
+      node.dataset.busy = '';
+      node.textContent = '…';
+      return node;
+    }
+    const img = el('img');
+    img.src = item.thumb;
+    img.alt = '붙여 넣은 그림';
+    const drop = el('button', '', '✕');
+    drop.type = 'button';
+    drop.title = '빼기';
+    drop.addEventListener('click', () => {
+      cur.images = cur.images.filter((x) => x !== item);
+      showImages();
+    });
+    node.append(img, drop);
+    return node;
+  }));
+  box.hidden = !cur.images.length;
+}
+
+async function addImages(files) {
+  const mine = cur;
+  for (const file of files) {
+    if (mine.images.length >= MAX_IMAGES) {
+      alert(`그림은 한 번에 ${MAX_IMAGES}장까지 보낼 수 있습니다.`);
+      break;
+    }
+    const item = {};
+    mine.images.push(item);
+    if (cur === mine) showImages();
+    try {
+      Object.assign(item, await shrink(file));
+    } catch {
+      mine.images = mine.images.filter((x) => x !== item);
+      if (cur === mine) alert('그림을 읽지 못했습니다.');
+    }
+    if (cur === mine) showImages();
+  }
+}
+
+const imageFiles = (data) => [...(data?.files || [])].filter((f) => f.type.startsWith('image/'));
 
 function onEvent(ev) {
   switch (ev.t) {
     case 'status':
       showStatus(ev);
       break;
-    case 'user':
-      add(el('div', 'chat-msg chat-user', ev.text));
+    case 'cfg':
+      showCfg(ev);
       break;
+    case 'user': {
+      const node = el('div', 'chat-msg chat-user');
+      const thumbs = (ev.images || []).filter(Boolean);
+      if (ev.images?.length) {
+        const row = el('div', 'chat-imgs');
+        for (const src of thumbs) {
+          const img = el('img');
+          img.src = src;
+          img.alt = '보낸 그림';
+          row.append(img);
+        }
+        if (thumbs.length < ev.images.length) row.append(el('span', '', `그림 ${ev.images.length - thumbs.length}장`));
+        node.append(row);
+      }
+      if (ev.text) node.append(el('div', '', ev.text));
+      add(node);
+      break;
+    }
     case 'delta': // 아직 끝나지 않은 답 — 완성본(text)이 오면 지운다
       if (!cur.live) {
         cur.live = el('div', 'chat-msg chat-text chat-live');
-        cur.liveText = '';
+        cur.typer = typeInto(cur.live);
         add(cur.live);
       }
-      cur.liveText += ev.text;
-      cur.live.innerHTML = md(cur.liveText);
-      add(cur.live);
+      cur.typer.target += ev.text;
+      cur.typer.run();
       break;
     case 'text': {
+      // 쓰고 있던 답이면 지우고 다시 그리지 않고, 그 자리에서 마저 써서 완성본으로 만든다.
+      if (cur.live && cur.typer) {
+        const t = cur.typer;
+        cur.live = null;
+        cur.typer = null;
+        if (!ev.text.startsWith(t.target.slice(0, Math.max(t.drawn, 0)))) t.shown = ev.text.length;
+        t.target = ev.text;
+        t.final = true;
+        t.run();
+        break;
+      }
       dropLive();
       const node = el('div', 'chat-msg chat-text');
       node.innerHTML = md(ev.text);
@@ -230,11 +410,13 @@ function connect() {
 
 export function openChat(host, chat) {
   closeStream();
-  cur = { host, chat, es: null, live: null, liveText: '', tools: new Map(), asks: new Map(), status: chat.status, connected: true };
+  cur = { host, chat, es: null, live: null, typer: null, tools: new Map(), asks: new Map(), status: chat.status, connected: true, cfg: {}, images: [] };
   const d = dlg();
   $('[data-chat-name]', d).textContent = chat.name;
   logEl().replaceChildren();
   showStatus(chat);
+  showCfg({});
+  showImages();
   fitViewport();
   if (!d.open) {
     d.showModal();
@@ -265,16 +447,25 @@ async function submit(e) {
   e.preventDefault();
   const area = $('[data-chat-form] textarea', dlg());
   const text = area.value.trim();
-  if (!text || !cur) return;
+  if (!cur) return;
+  const mine = cur;
+  const images = mine.images;
+  if (images.some((i) => !i.data)) return; // 아직 줄이는 중
+  if (!text && !images.length) return;
   area.value = '';
   grow(area);
+  mine.images = [];
+  showImages();
   try {
-    await post({ text });
+    await post(images.length ? { text, images } : { text });
     const box = logEl();
     box.scrollTop = box.scrollHeight;
   } catch (err) {
+    if (cur !== mine) return;
     area.value = text;
     grow(area);
+    mine.images = [...images, ...mine.images].slice(0, MAX_IMAGES);
+    showImages();
     alert(err.message);
   }
 }
@@ -296,6 +487,35 @@ export function setupChat(changed) {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || matchMedia('(pointer: coarse)').matches) return;
     e.preventDefault();
     form.requestSubmit();
+  });
+  // 클립보드의 그림(화면 캡처 등)을 붙여 넣거나 끌어다 놓으면 메시지에 싣는다.
+  area.addEventListener('paste', (e) => {
+    const files = imageFiles(e.clipboardData);
+    if (!files.length || !cur) return;
+    e.preventDefault();
+    addImages(files);
+  });
+  d.addEventListener('dragover', (e) => {
+    if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault();
+  });
+  d.addEventListener('drop', (e) => {
+    const files = imageFiles(e.dataTransfer);
+    if (!files.length || !cur) return;
+    e.preventDefault();
+    addImages(files);
+  });
+  const setting = (body) => post(body).catch((err) => {
+    alert(err.message);
+    if (cur) showCfg(cur.cfg);
+  });
+  $('[data-chat-model]', d).addEventListener('change', (e) => {
+    if (cur && e.target.value) setting({ model: e.target.value });
+  });
+  $('[data-chat-auto]', d).addEventListener('click', (e) => {
+    if (!cur) return;
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(on)); // 답이 오면 실제 값으로 다시 맞춘다
+    setting({ mode: on ? 'auto' : 'default' });
   });
   $('[data-chat-stop]', d).addEventListener('click', () => post({ interrupt: true }).catch((err) => alert(err.message)));
   $('[data-chat-back]', d).addEventListener('click', closeView);

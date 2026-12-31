@@ -48,6 +48,8 @@ function resolveCommit() {
 const COMMIT = resolveCommit();
 
 const app = express();
+// Claude 대화 입력에는 붙여 넣은 그림이 실려 온다. 나머지는 기본 크기(100kb).
+app.use('/api/claude/hosts', express.json({ limit: '3mb' }));
 app.use(express.json());
 app.use(express.static(resolve(__dirname, 'public')));
 

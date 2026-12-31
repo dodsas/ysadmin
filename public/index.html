@@ -713,9 +713,14 @@
       </header>
       <div class="claude-chat-log" data-chat-log></div>
       <form class="claude-chat-form" data-chat-form>
+        <div class="claude-chat-attach" data-chat-attach hidden></div>
         <textarea name="text" rows="1" placeholder="메시지 입력" autocomplete="off"></textarea>
         <button class="btn btn-ghost" data-chat-stop type="button" hidden>중단</button>
         <button class="btn btn-primary" type="submit">보내기</button>
+        <div class="claude-chat-tools">
+          <select data-chat-model title="모델" aria-label="모델"></select>
+          <button class="claude-chat-auto" data-chat-auto type="button" aria-pressed="false" title="켜면 권한을 하나씩 묻지 않고 Claude 가 판단해 진행합니다">자동 모드</button>
+        </div>
       </form>
     </dialog>
 
