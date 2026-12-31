@@ -119,6 +119,9 @@ iOS PWA 에서 iframe 모달을 닫을 때는 `src = 'about:blank'` 가 아니�
 - `black-translucent` 로 status bar 영역까지 우리가 칠한다 (다이나믹 아일랜드
   바로 아래에 탭바).
 - `theme-color` 는 PWA 의 시스템 영역 배경색.
+- `black-translucent` 는 상태바 글자가 늘 흰색이다. 밝은 테마(네이버)에서는 글자가 묻히므로
+  상태바 뒤(safe-area-inset-top 높이)를 `--statusbar` 색으로 칠한다 — 탭 줄, Claude 대화 머리,
+  사이트 미리보기 머리에 같은 그라디언트가 있다. 다크는 `transparent` 라 보이지 않는다.
 
 ### safe-area 패딩 규칙
 - 단축 속성(`padding`, `margin`) 절대 사용 금지 — `padding-top` 만

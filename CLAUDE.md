@@ -8,6 +8,14 @@
 - 정적 파일 변경은 **서버 재시작 불필요**, 브라우저 새로고침만으로 반영됨
 - 서버 재시작이 필요한 코드: `server.js`, `lib/*.js`, `package.json`, 환경변수
 
+## 테마
+
+- 기본은 다크(`styles.css` 의 `:root`), 다른 테마는 `html[data-theme='<id>']` 블록에서 변수만 바꾼다. 지금은 `dark` · `naver`
+- 목록과 전환은 `public/js/theme.js`(`THEMES`), 고르는 곳은 탭 줄 오른쪽의 반달 아이콘. 고른 값은 브라우저마다 `localStorage.theme` 에 둔다
+- 새 테마: `THEMES` 에 한 줄 + `styles.css` 에 변수 블록 하나. 색을 새로 쓸 때는 값을 직접 적지 않고 변수로 둔다 (옅은 색은 `color-mix(in srgb, var(--primary) 12%, transparent)` 꼴)
+- 첫 테마는 `index.html` `<head>` 의 인라인 스크립트가 그리기 전에 정한다 (늦으면 새로고침 때 다크가 번쩍인다)
+- 네이버 테마의 색은 naver.com 메인 CSS(`greenLight`)의 값이다. 경고색만 흰 바탕에서 읽히게 조금 어둡다
+
 ## iOS PWA
 
 iOS 홈 화면에 추가해서 standalone 으로 쓰는 게 주된 사용 시나리오. WebKit 의

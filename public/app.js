@@ -11,6 +11,7 @@ import {
 } from './js/auth.js';
 import { startVersionStream, setupUpdateBanner, setupFooter } from './js/version.js';
 import { setupApiKeysDialog } from './js/api-keys.js';
+import { setupTheme } from './js/theme.js';
 import {
   initTabOrder,
   setupTabDragAndDrop,
@@ -137,6 +138,7 @@ setupFooter();
 setupAuthForm();
 setupLogout();
 setupApiKeysDialog();
+setupTheme();
 setupTabDragAndDrop();
 setupAddToggle({
   buttonId: 'add-toggle',

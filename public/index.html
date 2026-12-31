@@ -15,6 +15,13 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#0F1115" />
     <meta name="color-scheme" content="dark" />
+    <!-- 그리기 전에 테마를 정한다: 나중에 정하면 새로고침할 때 다크 화면이 번쩍인다 (목록·전환은 js/theme.js) -->
+    <script>
+      try {
+        var t = localStorage.getItem('theme');
+        if (t) document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -47,6 +54,19 @@
           Claude
         </button>
         <div class="tabbar-actions">
+          <button
+            id="theme-link"
+            class="tabbar-action"
+            type="button"
+            aria-label="테마"
+            title="테마"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3v18"/>
+              <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>
+            </svg>
+          </button>
           <button
             id="api-keys-link"
             class="tabbar-action"
@@ -780,6 +800,17 @@
         </form>
         <pre id="api-key-issued" class="api-key-issued" hidden></pre>
         <ul id="api-keys-list" class="api-keys-list"></ul>
+        <div class="dialog-actions">
+          <button type="button" data-dialog-close>닫기</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="theme-dialog" class="settings-dialog">
+      <div class="api-keys-panel">
+        <h3>테마</h3>
+        <div id="theme-list" class="theme-list" role="radiogroup" aria-label="테마"></div>
+        <p class="dialog-hint">이 브라우저에만 저장됩니다.</p>
         <div class="dialog-actions">
           <button type="button" data-dialog-close>닫기</button>
         </div>
