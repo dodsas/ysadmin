@@ -1042,6 +1042,12 @@ main {
   font-size: 13px;
 }
 
+/* 컴퓨터 카드의 아이콘은 모바일 전용 (맨 아래 모바일 블록에서 켠다) */
+.device-icon,
+.btn-icon {
+  display: none;
+}
+
 a.target-label {
   display: block;
   width: fit-content;
@@ -1684,4 +1690,148 @@ a.target-label:hover {
     padding: 6px 10px;
     font-size: 13px;
   }
+}
+
+/* 컴퓨터 탭 모바일 카드
+   ┌ 손잡이 │ 기기 아이콘 │ 이름 / 상태 │ 확인 │ 설정 ┐
+   └ 전원 버튼 (카드 폭 전체)                        ┘ */
+@media (max-width: 720px) {
+  #computers {
+    gap: 12px;
+  }
+  .target.computer {
+    grid-template-columns: 14px 46px minmax(0, 1fr) 42px 42px;
+    gap: 0 8px;
+    padding: 14px;
+    border-radius: 16px;
+  }
+  .computer .target-status,
+  .computer .target-actions {
+    display: contents;
+  }
+  .computer .dot {
+    display: none;
+  }
+  .computer .drag-handle {
+    grid-row: 1 / 3;
+    opacity: 0.55;
+  }
+  .computer .device-icon {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background: var(--surface-2);
+    color: var(--muted);
+    transition: background 0.25s, color 0.25s;
+  }
+  .device-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .computer [data-status='up'] .device-icon {
+    background: rgba(47, 191, 111, 0.16);
+    color: var(--ok);
+  }
+  .computer [data-status='unknown'] .device-icon {
+    background: rgba(240, 180, 41, 0.14);
+    color: var(--warn);
+  }
+  .computer .target-label {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: end;
+    padding-left: 4px;
+    font-size: 16px;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .computer .target-status .status-label {
+    grid-column: 3;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .computer .status-label::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--down);
+  }
+  .computer [data-status='up'] .status-label::before {
+    background: var(--ok);
+  }
+  .computer [data-status='unknown'] .status-label::before {
+    background: var(--warn);
+  }
+  .computer .btn-icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  .computer .btn-text {
+    display: none;
+  }
+  .computer .target-actions .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background 0.15s, transform 0.12s;
+  }
+  .computer .target-actions .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .computer .target-actions [data-action='status'],
+  .computer .target-actions [data-action='settings'] {
+    grid-row: 1 / 3;
+    align-self: center;
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .computer .target-actions [data-action='status'] {
+    grid-column: 4;
+  }
+  .computer .target-actions [data-action='settings'] {
+    grid-column: 5;
+  }
+  .computer .is-busy .btn-icon {
+    animation: icon-spin 0.9s linear infinite;
+  }
+  .computer .target-actions [data-action='toggle'] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    height: 48px;
+    margin-top: 14px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .computer .target-actions .btn-warn {
+    border-color: transparent;
+    background: rgba(240, 180, 41, 0.14);
+  }
+}
+
+@keyframes icon-spin {
+  to { transform: rotate(360deg); }
 }

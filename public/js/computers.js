@@ -151,13 +151,15 @@ function updateComputerNode(node, computer) {
     statusDisabled = false;
   }
 
-  if (toggleBtn.textContent !== label) toggleBtn.textContent = label;
+  const toggleLabelEl = $('[data-toggle-label]', toggleBtn);
+  if (toggleLabelEl.textContent !== label) toggleLabelEl.textContent = label;
   if (toggleBtn.disabled !== disabled) toggleBtn.disabled = disabled;
   if (toggleBtn.dataset.mode !== mode) toggleBtn.dataset.mode = mode;
   if (toggleBtn.title !== title) toggleBtn.title = title;
   toggleBtn.classList.toggle('btn-primary', cls === 'btn-primary');
   toggleBtn.classList.toggle('btn-warn', cls === 'btn-warn');
   if (statusBtn.disabled !== statusDisabled) statusBtn.disabled = statusDisabled;
+  statusBtn.classList.toggle('is-busy', checking);
 }
 
 async function pollShutdownStatus(id, maxDurationMs, intervalMs) {
