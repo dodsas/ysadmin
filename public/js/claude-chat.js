@@ -137,24 +137,31 @@ function typeInto(node) {
   return t;
 }
 
-function showStatus({ status, connected }) {
+// connected 가 아니면 중계가 끊긴 것이다 (PC 를 껐다 켠 경우 등). PC 가 붙어 있으면(online) 서버가 대화를 되살리는 중이고,
+// 그동안에도 메시지는 쓸 수 있다 — 보내면 서버가 되살린 뒤 전한다. hint 는 되살리지 못한 까닭.
+function showStatus({ status, connected, online, hint }) {
   cur.status = status;
   cur.connected = connected;
   const d = dlg();
   d.dataset.status = status;
-  const label = connected ? STATUS[status] || '' : 'PC 연결 끊김';
+  const offline = !connected && online === false;
+  const label = connected ? STATUS[status] || '' : offline ? 'PC 연결 끊김' : hint ? '연결 안 됨' : '다시 연결 중';
   $('[data-chat-meta]', d).textContent = ['직접 연결', cur.host.label, baseName(cur.chat.folder), label].filter(Boolean).join(' · ');
   const working = connected && (status === 'busy' || status === 'waiting');
   $('[data-chat-stop]', d).hidden = !working;
   const off = status === 'ended' || !connected;
-  $('[data-chat-input]', d).contentEditable = off ? 'false' : 'true';
-  $('[data-chat-form] [type="submit"]', d).disabled = off;
+  const noInput = status === 'ended' || offline;
+  $('[data-chat-input]', d).contentEditable = noInput ? 'false' : 'true';
+  $('[data-chat-form] [type="submit"]', d).disabled = noInput;
   $('[data-chat-model]', d).disabled = off;
   $('[data-chat-auto]', d).disabled = off;
-  $('[data-chat-pick]', d).disabled = off;
-  $('[data-chat-paste]', d).disabled = off;
-  if (off) hideClip();
-  $('[data-chat-input]', d).dataset.placeholder = status === 'ended' ? '종료된 대화입니다' : connected ? '메시지 입력' : 'PC와 연결되기를 기다리는 중…';
+  $('[data-chat-pick]', d).disabled = noInput;
+  $('[data-chat-paste]', d).disabled = noInput;
+  if (noInput) hideClip();
+  $('[data-chat-input]', d).dataset.placeholder = status === 'ended' ? '종료된 대화입니다'
+    : connected ? '메시지 입력'
+      : offline ? 'PC가 켜지면 이어서 대화할 수 있습니다'
+        : hint || '대화를 다시 연결하는 중… 메시지는 지금 보내도 됩니다';
   if (status !== 'busy') dropLive();
 }
 
@@ -518,6 +525,10 @@ function onEvent(ev) {
       break;
     case 'error':
       add(el('div', 'chat-note chat-error', ev.text));
+      break;
+    case 'resume': // PC 가 다시 켜져 새 Claude 프로세스가 같은 대화를 이어받았다
+      dropLive();
+      add(el('div', 'chat-note', `PC와 다시 연결돼 대화를 이어 갑니다.${ev.cut ? ' 하던 작업은 중단됐으니 필요하면 다시 요청해 주세요.' : ''}`));
       break;
     case 'end':
       dropLive();

@@ -5,6 +5,8 @@
 # "open" and "chat" work only in folders already trusted in Claude Code, "close" works only on sessions this agent opened.
 # "chat" starts Claude Code in stream mode and relays the conversation: what is typed in ysadmin goes to Claude,
 # what Claude prints goes to ysadmin. Tool use still needs the approval Claude Code asks for (answered in ysadmin).
+# A conversation survives a restart of the PC: its relay keeps the Claude session id in chat-<id>.json, and when ysadmin
+# asks for that conversation again the agent starts a new relay with "claude --resume <session id>".
 # The agent itself runs no commands from ysadmin, and it removes itself when the PC is deleted in ysadmin.
 # Keep this file ASCII: PowerShell 5.1 reads files without a BOM in the system code page.
 #   install   : -Install -Server https://... -Code yse_...   (done by the downloaded setup file)
@@ -13,7 +15,7 @@
 param([switch]$Install, [switch]$Uninstall, [switch]$Run, [switch]$NoAutostart, [string]$Server, [string]$Code, [string]$Chat,
       [string]$Dir = (Join-Path $env:LOCALAPPDATA 'ysadmin-claude-agent'))
 
-$AgentVersion = 2
+$AgentVersion = 3
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -25,6 +27,7 @@ $PidFile = Join-Path $Dir 'agent.pid'
 $OpenedFile = Join-Path $Dir 'opened.json'
 $LogFile = Join-Path $Dir 'agent.log'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
+$SessionId = '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'   # Claude Code session id
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 function Write-Log([string]$Text) {
@@ -169,24 +172,42 @@ function Get-Secret($Config) {
     return (New-Object Management.Automation.PSCredential('x', (ConvertTo-SecureString $Config.token))).GetNetworkCredential().Password
 }
 
+function Get-Relays([string]$Id) {
+    $mark = if ($Id) { "* -Chat $Id*" } else { '* -Chat *' }
+    return @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*claude-agent.ps1*' -and $_.CommandLine -like $mark })
+}
+
+# chat-<id>.json: @{ name; folder; session }. "session" is written by the relay once Claude tells its session id.
+function Read-ChatInfo([string]$Id) {
+    try { return [IO.File]::ReadAllText((Join-Path $Dir "chat-$Id.json"), $Utf8) | ConvertFrom-Json } catch { return $null }
+}
+
 # Conversations run in their own hidden process each, so that the agent keeps answering ysadmin meanwhile.
+# With "resume" the conversation must be one this PC already had: its relay is started again (after a restart of the PC)
+# and Claude continues the saved session. Returns 'started', or 'running' when the relay is still alive.
 function Start-Chat($Cmd) {
-    if ([string]$Cmd.chatId -notmatch '^[0-9a-f]{16}$') { throw 'Bad chat id.' }
+    $id = [string]$Cmd.chatId
+    if ($id -notmatch '^[0-9a-f]{16}$') { throw 'Bad chat id.' }
     if (-not (Find-Claude)) { throw 'claude was not found on this PC.' }
-    $folder = @(Get-TrustedFolders) | Where-Object { $_ -eq $Cmd.folder } | Select-Object -First 1
-    if (-not $folder) { throw 'This folder is not trusted in Claude Code.' }
-    $file = Join-Path $Dir "chat-$($Cmd.chatId).json"
-    [IO.File]::WriteAllText($file, (ConvertTo-Json @{ name = [string]$Cmd.name; folder = $folder } -Compress), $Utf8)
-    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" -Chat $($Cmd.chatId)" -WindowStyle Hidden
+    $file = Join-Path $Dir "chat-$id.json"
+    if ($Cmd.resume) {
+        if (@(Get-Relays $id).Count) { return 'running' }
+        $info = Read-ChatInfo $id
+        if (-not $info -or [string]$info.session -notmatch $SessionId) { throw 'No saved session for this chat on this PC.' }
+        if (@(Get-TrustedFolders) -notcontains [string]$info.folder) { throw 'This folder is not trusted in Claude Code.' }
+    } else {
+        $folder = @(Get-TrustedFolders) | Where-Object { $_ -eq $Cmd.folder } | Select-Object -First 1
+        if (-not $folder) { throw 'This folder is not trusted in Claude Code.' }
+        [IO.File]::WriteAllText($file, (ConvertTo-Json @{ name = [string]$Cmd.name; folder = $folder } -Compress), $Utf8)
+    }
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" -Chat $id" -WindowStyle Hidden
+    return 'started'
 }
 
 function Stop-Relays {
     $ErrorActionPreference = 'Continue'
-    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue)) {
-        if ($p.ProcessId -ne $PID -and $p.CommandLine -like '*claude-agent.ps1*' -and $p.CommandLine -like '* -Chat *') {
-            & taskkill.exe /PID $p.ProcessId /T /F 2>&1 | Out-Null
-        }
-    }
+    foreach ($p in (Get-Relays '')) { & taskkill.exe /PID $p.ProcessId /T /F 2>&1 | Out-Null }
 }
 
 function Read-Reply($Task) {
@@ -213,6 +234,9 @@ function Start-Relay([string]$Id) {
 
     # Permission questions come out as lines too (--permission-prompt-tool stdio) and are answered in ysadmin.
     $cli = '-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --permission-prompt-tool stdio --disallowedTools AskUserQuestion'
+    # A conversation this PC already had (the relay died with a restart of the PC) goes on in its saved session.
+    $session = ''
+    if ([string]$info.session -match $SessionId) { $session = [string]$info.session; $cli += " --resume $session" }
     $psi = New-Object Diagnostics.ProcessStartInfo
     if ($claude -like '*.exe') { $psi.FileName = $claude; $psi.Arguments = $cli }
     else { $psi.FileName = $env:ComSpec; $psi.Arguments = "/d /s /c `"`"$claude`" $cli`"" }   # .cmd shim
@@ -221,7 +245,7 @@ function Start-Relay([string]$Id) {
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = $Utf8; $psi.StandardErrorEncoding = $Utf8
     $proc = [Diagnostics.Process]::Start($psi)
-    Write-Log "chat $Id started pid=$($proc.Id)"
+    Write-Log "chat $Id started pid=$($proc.Id) resume=$session"
 
     $http = New-Object Net.Http.HttpClient
     $http.Timeout = [TimeSpan]::FromSeconds(60)
@@ -231,7 +255,7 @@ function Start-Relay([string]$Id) {
     $acked = 0; $after = ''; $outTask = $null; $inTask = $null
     $outAt = [datetime]::MinValue; $inAt = [datetime]::MinValue
     $readOut = $proc.StandardOutput.ReadLineAsync(); $readErr = $proc.StandardError.ReadLineAsync()
-    $exitAt = $null; $stop = $false
+    $exitAt = $null; $stop = $false; $ended = $false
     try {
         while (-not $stop) {
             $busy = $false
@@ -239,6 +263,11 @@ function Start-Relay([string]$Id) {
                 $l = $null
                 if (-not $readOut.IsFaulted) { $l = $readOut.Result }
                 if ($null -eq $l) { $readOut = $null; break }
+                # Claude tells its session id at the start of every turn. Keep it for "resume".
+                if ($l -match '^\{"type":"(system|result)"' -and $l -match '"session_id":"([0-9a-f-]{36})"' -and $Matches[1] -ne $session) {
+                    $session = $Matches[1]
+                    try { [IO.File]::WriteAllText($file, (ConvertTo-Json @{ name = [string]$info.name; folder = [string]$info.folder; session = $session } -Compress), $Utf8) } catch {}
+                }
                 if ($l.Length -gt 1000000) { $l = '{"type":"relay","event":"oversize"}' }
                 if ($l) { $lines.Add($l) }
                 $readOut = $proc.StandardOutput.ReadLineAsync(); $busy = $true
@@ -301,9 +330,11 @@ function Start-Relay([string]$Id) {
             if ($exitAt -and -not $outTask -and ($lines.Count -eq 0 -or $now -gt $exitAt.AddMinutes(10))) { $stop = $true }
             if (-not $busy) { Start-Sleep -Milliseconds 40 }
         }
+        $ended = $true
     } finally {
         if (-not $proc.HasExited) { $ErrorActionPreference = 'Continue'; & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null }
-        Remove-Item $file -Force -ErrorAction SilentlyContinue
+        # Closed in ysadmin or ended by Claude: forget it. After a failure the file stays, so that the conversation can be resumed.
+        if ($ended) { Remove-Item $file -Force -ErrorAction SilentlyContinue }
         Write-Log "chat $Id ended"
     }
 }
@@ -336,6 +367,10 @@ function Start-Loop {
     $version = ''
     if ($claude) { try { $version = [string](& $claude --version 2>$null | Select-Object -First 1) } catch {} }
     Write-Log "started v$AgentVersion pid=$PID claude=$claude $version"
+    # Conversations that ysadmin dropped long ago (it keeps an unreachable one for a week) leave their file behind.
+    foreach ($f in @(Get-ChildItem $Dir -Filter 'chat-*.json' -ErrorAction SilentlyContinue)) {
+        if ($f.LastWriteTime -lt (Get-Date).AddDays(-30) -and -not @(Get-Relays $f.BaseName.Substring(5)).Count) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }
+    }
     $results = @(); $wait = 5; $failed = $false
     while ($true) {
         try {
@@ -360,11 +395,11 @@ function Start-Loop {
                 $r = @{ id = $cmd.id; ok = $true }
                 if ($cmd.type -eq 'open') { $r.sessionId = Open-Session $cmd }
                 elseif ($cmd.type -eq 'close') { Close-Session $cmd }
-                elseif ($cmd.type -eq 'chat') { Start-Chat $cmd }
+                elseif ($cmd.type -eq 'chat') { $r.state = Start-Chat $cmd }
                 elseif ($cmd.type -eq 'uninstall') { Stop-Relays; Remove-Agent; exit }
                 else { throw "Unknown command: $($cmd.type)" }
             } catch { $r = @{ id = $cmd.id; ok = $false; error = $_.Exception.Message } }
-            Write-Log "$($cmd.type) ok=$($r.ok) $($r.sessionId)$($r.error)"
+            Write-Log "$($cmd.type) ok=$($r.ok) $($r.sessionId)$($r.state)$($r.error)"
             $results += $r
         }
     }

@@ -69,7 +69,11 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
     글자가 흘러나오는 `delta` 와 `status` 는 보관하지 않는다 (번호 `n` 이 없는 이벤트)
   - 권한 확인은 `control_request(can_use_tool)` 로 나오고 화면의 허용/거부가 `control_response` 로 들어간다. 허용할 때 원래 입력을 `updatedInput` 으로
     돌려줘야 해서 파일에 `pend` 줄로 따로 남긴다. `AskUserQuestion` 은 화면이 없어 꺼 둔다
-  - 서버가 재시작해도 중계는 살아 있다: 첫 `out` 의 `from` 을 그대로 믿고(`resync`) 이어 받는다. PC 가 꺼지면 중계도 끝나므로 대화는 이어지지 않는다
+  - 서버가 재시작해도 중계는 살아 있다: 첫 `out` 의 `from` 을 그대로 믿고(`resync`) 이어 받는다
+  - PC 를 껐다 켜면 중계와 Claude 프로세스는 사라지지만 대화는 이어진다 (`revive`): 중계가 Claude 의 세션 번호를 PC 의 `chat-<id>.json` 에 적어 두고,
+    서버가 도우미에게 같은 대화를 `resume` 으로 다시 열라고 하면 `claude --resume <세션>` 으로 새 중계가 뜬다. 되살리는 때는 화면이 대화를 열 때,
+    열어 둔 대화의 PC 가 다시 연결될 때, 끊긴 대화에 메시지를 보낼 때. 새 프로세스라 모델·권한 모드는 서버가 다시 넣고, 걸려 있던 권한 요청은 취소한다 (`resume` 이벤트).
+    중계가 살아 있으면 도우미는 `running` 이라고만 답한다. 끊긴 대화는 7일, 끝난 대화는 하루 뒤에 지운다. 도우미 3 이상
   - 모델·자동 모드는 `control_request`(`set_model` / `set_permission_mode`)로 넣고 `control_response` 가 오면 `cfg` 이벤트(번호 없음, 파일에는 `cfg` 줄)로 화면에 알린다.
     고를 수 있는 모델 목록은 대화를 열 때 첫 입력으로 넣는 `initialize` 의 답에서 받는다 (목록이 없는 대화는 화면을 열 때 다시 묻는다).
     새 대화는 이어서 `set_permission_mode auto` 도 넣어 자동 모드로 시작한다
@@ -90,6 +94,7 @@ safe-area 등) 과 채택한 대응책은 `docs/ios-pwa.md` 참고. PWA 에서�
   강제 종료된 세션은 파일이 남으므로 프로세스가 살아 있는지도 본다. claude.ai 에서 바꾼 이름은 PC 에 남지 않아 별칭(`aliases`)을 따로 둔다
 - 새 세션은 숨긴 콘솔에서 `claude --remote-control "<이름>" --name "<이름>"`. `claude remote-control`(서버 모드)은 폴더마다 하나만 뜨고
   이전 세션에 다시 붙으려 하므로 쓰지 않는다. 폴더는 `~/.claude.json` 에서 신뢰한 것만
-- `claude-agent.ps1` 은 **ASCII 만** 쓴다 (PowerShell 5.1 이 BOM 없는 파일을 cp949 로 읽음). 고치면 `$AgentVersion` 과 `AGENT_VERSION` 을 같이 올린다. 자동 업데이트가 없으므로 올린 뒤에는 PC 마다 설치 파일을 다시 실행해야 한다 (대화는 2 이상)
+- `claude-agent.ps1` 은 **ASCII 만** 쓴다 (PowerShell 5.1 이 BOM 없는 파일을 cp949 로 읽음). 고치면 `$AgentVersion` 과 `AGENT_VERSION` 을 같이 올린다. 자동 업데이트가 없으므로 올린 뒤에는 PC 마다 설치 파일을 다시 실행해야 한다 (대화는 2 이상, 끊긴 대화 이어 가기는 3 이상).
+  이 PC 에서 설치 파일을 다시 실행하면 떠 있던 중계가 모두 끝난다 (그 대화들은 열 때 다시 이어진다)
 - PC 쪽 설치 위치: `%LOCALAPPDATA%\ysadmin-claude-agent` (`agent.log`), 자동 시작: `HKCU\...\Run\YsadminClaudeAgent`. 제거: 그 폴더의 스크립트를 `-Uninstall` 로 실행
 - `data/claude-hosts.json`(토큰)·`data/claude-installers.json`(설치 코드)에는 sha256 만 저장. 환경변수 `PUBLIC_URL`(기본 `https://admin.dodsas.duckdns.org`)이 설치 파일이 접속할 주소가 된다

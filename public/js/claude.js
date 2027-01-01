@@ -66,9 +66,11 @@ function chatRow(host, c) {
     openChat(host, c);
   });
   row.dataset.status = c.connected ? c.status : 'ended';
+  // 중계가 끊겼어도 PC 가 붙어 있으면 열 때 대화를 이어 간다.
+  const lost = c.online ? '쉬는 중 · 열면 이어짐' : 'PC 연결 끊김';
   setKind(row, 'chat');
   $('[data-name]', row).textContent = c.name;
-  $('[data-meta]', row).textContent = [c.connected ? CHAT_STATUS[c.status] : 'PC 연결 끊김', baseName(c.folder), c.status === 'busy' ? '' : ago(c.updatedAt)]
+  $('[data-meta]', row).textContent = [c.connected ? CHAT_STATUS[c.status] : lost, baseName(c.folder), c.status === 'busy' ? '' : ago(c.updatedAt)]
     .filter(Boolean)
     .join(' · ');
   $('[data-action="session"]', row).remove(); // 종료는 대화 화면 안에서
